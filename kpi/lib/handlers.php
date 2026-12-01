@@ -182,14 +182,16 @@ function kpi_bootstrap(array $viewer): array
     $actuals = new stdClass();
     if ($ids) {
         $place3 = implode(',', array_fill(0, count($ids), '?'));
-        $st3 = $db->prepare("SELECT a.* FROM actuals a WHERE a.yr = ? AND a.kpi_id IN ($place3)");
-        $st3->execute(array_merge([$year], array_keys($ids)));
+        // Semua tahun, supaya periode bisa dipilih bebas (juga melewati pergantian tahun).
+        $st3 = $db->prepare("SELECT a.* FROM actuals a WHERE a.kpi_id IN ($place3)");
+        $st3->execute(array_keys($ids));
         foreach ($st3->fetchAll() as $r) {
             $kid = (string)$r['kpi_id'];
             if (!isset($actuals->$kid)) {
                 $actuals->$kid = new stdClass();
             }
-            $mo = (string)(int)$r['mo'];
+            // Kunci = bulan mutlak: tahun × 12 + bulan (0 = Januari).
+            $mo = (string)((int)$r['yr'] * 12 + (int)$r['mo']);
             $actuals->$kid->$mo = [
                 'v'      => $r['val'] === null ? null : (float)$r['val'],
                 'status' => $r['status'],
@@ -388,8 +390,8 @@ function kpi_handle(string $action, array $in): array
             $year  = (int)(in_num($in, 'year', kpi_year()));
             $month = (int)(in_num($in, 'month', 0));
             $mode  = in_str($in, 'mode', 12);
-            if ($year !== kpi_year()) {
-                throw new KpiApiError('Periode tahun tidak sesuai dengan pengaturan.');
+            if ($year < 2000 || $year > 2100) {
+                throw new KpiApiError('Tahun tidak valid.');
             }
             if ($month < 0 || $month > 11) {
                 throw new KpiApiError('Bulan tidak valid.');
@@ -451,7 +453,7 @@ function kpi_handle(string $action, array $in): array
                 $db->rollBack();
                 throw $e;
             }
-            kpi_log((string)$me['id'], 'save_actuals', "bulan=$month status=$status jumlah=$saved");
+            kpi_log((string)$me['id'], 'save_actuals', "tahun=$year bulan=$month status=$status jumlah=$saved");
             return ['data' => kpi_bootstrap($me), 'saved' => $saved];
         }
 
@@ -484,7 +486,7 @@ function kpi_handle(string $action, array $in): array
                 $up = db()->prepare('UPDATE actuals SET status = "rejected", note = ?, approved_by = ? WHERE id = ?');
                 $up->execute([$note, (int)$me['id'], $row['id']]);
             }
-            kpi_log((string)$me['id'], $action, "kpi=$kid bulan=$month");
+            kpi_log((string)$me['id'], $action, "kpi=$kid tahun=$year bulan=$month");
             return ['data' => kpi_bootstrap($me)];
         }
 
@@ -496,8 +498,8 @@ function kpi_handle(string $action, array $in): array
             }
             $up = db()->prepare('UPDATE actuals a JOIN kpis k ON k.id = a.kpi_id
                 SET a.status = "approved", a.note = "", a.approved_by = ?
-                WHERE k.owner_id = ? AND a.yr = ? AND a.status = "submitted"');
-            $up->execute([(int)$me['id'], $uid, kpi_year()]);
+                WHERE k.owner_id = ? AND a.status = "submitted"');
+            $up->execute([(int)$me['id'], $uid]);
             kpi_log((string)$me['id'], 'approve_all', "user=$uid jumlah=" . $up->rowCount());
             return ['data' => kpi_bootstrap($me), 'saved' => $up->rowCount()];
         }

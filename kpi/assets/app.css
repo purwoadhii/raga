@@ -314,3 +314,47 @@ svg{direction:ltr}
 .lg-in input,.inp-act,input[type=number]{unicode-bidi:plaintext}
 
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Pemilih periode (bulan mulai sampai bulan selesai) */
+.period{position:relative}
+.pp-btn{display:inline-flex;align-items:center;gap:8px;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;font:inherit;font-size:13px;font-weight:600;max-width:min(62vw,280px)}
+.pp-btn:hover,.pp-btn[aria-expanded=true]{border-color:var(--accent)}
+.pp-btn svg{width:16px;height:16px;flex:none;color:var(--muted)}
+.pp-btn span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp{position:absolute;z-index:40;top:calc(100% + 8px);inset-inline-end:0;width:min(760px,calc(100vw - 32px));display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:16px;
+  background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 48px rgba(10,15,35,.18);padding:16px;font-weight:400;text-align:start}
+.pp[hidden]{display:none}
+.pp-cal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pp-col{display:flex;flex-direction:column;gap:8px;min-width:0}
+.pp-h{text-align:center;font-weight:600;font-size:13px;color:var(--muted)}
+.pp-yr{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.pp-yr select{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-weight:600;font-size:13px}
+.pp-nav{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:var(--fg);cursor:pointer}
+.pp-nav:hover:not(:disabled){background:var(--surface-2)}
+.pp-nav:disabled{opacity:.3;cursor:default}
+.pp-nav svg{width:18px;height:18px}
+[dir=rtl] .pp-nav svg{transform:scaleX(-1)}
+.pp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;border:1px solid var(--line);border-radius:10px;padding:6px}
+.pp-grid button{border:0;background:transparent;color:var(--fg);border-radius:8px;padding:10px 2px;font-size:14px;font-weight:500;cursor:pointer;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-grid button:hover:not(:disabled){background:var(--surface-2)}
+.pp-grid button.in,.pp-grid button.in:hover:not(:disabled){background:var(--accent-soft);color:var(--accent)}
+.pp-grid button.on,.pp-grid button.on:hover:not(:disabled){background:var(--accent);color:var(--accent-fg);font-weight:700}
+.pp-grid button:disabled{color:var(--muted);opacity:.45;cursor:default}
+.pp-side{display:flex;flex-direction:column;gap:10px;min-width:0}
+.pp-tabs{display:flex;flex-wrap:wrap;gap:3px;padding:3px;background:var(--surface-2);border-radius:10px}
+.pp-tabs button{flex:1 1 auto;border:0;border-radius:7px;background:transparent;color:var(--fg);padding:7px 8px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.pp-tabs button:hover{background:var(--surface)}
+.pp-tabs button.on,.pp-tabs button.on:hover{background:var(--accent);color:var(--accent-fg)}
+.pp-fy{background:var(--surface-2);border-radius:8px;padding:6px 8px;text-align:center;font-size:12px;font-weight:700}
+.pp-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pp-dates output{border:1px solid var(--line);border-radius:8px;padding:9px 8px;font-size:13px;text-align:center;font-variant-numeric:tabular-nums;unicode-bidi:plaintext;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-sum{display:flex;flex-direction:column;gap:2px;font-size:13px}
+.pp-sum span{color:var(--muted);font-size:12px}
+.pp-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+.pp-act .btn{flex:1;justify-content:center}
+@media (max-width:700px){
+  .pp{position:fixed;top:auto;bottom:max(12px,env(safe-area-inset-bottom,0px));inset-inline:12px;width:auto;max-height:calc(100vh - 24px);overflow:auto;grid-template-columns:minmax(0,1fr)}
+  .pp-grid button{padding:9px 2px;font-size:13px}
+}
+.heat th small{display:block;font-weight:500;font-size:10.5px;color:var(--muted)}
+.heat th.avg,.heat td.avg{border-inline-start:2px solid var(--line)}

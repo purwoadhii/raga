@@ -148,7 +148,7 @@ function kpi_messages(): array
         'Anda tidak dapat menghapus akun Anda sendiri.' => ["You cannot delete your own account.", "您不能删除自己的账户。", "自分のアカウントは削除できません。", "لا يمكنك حذف حسابك.", "Vous ne pouvez pas supprimer votre propre compte.", "Sie können Ihr eigenes Konto nicht löschen.", "No puede eliminar su propia cuenta."],
 
         // Realisasi dan persetujuan
-        'Periode tahun tidak sesuai dengan pengaturan.' => ["The year does not match the settings.", "年度与设置不一致。", "年度が設定と一致しません。", "السنة لا تطابق الإعدادات.", "L'année ne correspond pas aux paramètres.", "Das Jahr stimmt nicht mit den Einstellungen überein.", "El año no coincide con la configuración."],
+        'Tahun tidak valid.' => ["Invalid year.", "年度无效。", "年が正しくありません。", "السنة غير صالحة.", "Année non valide.", "Ungültiges Jahr.", "Año no válido."],
         'Bulan tidak valid.' => ["Invalid month.", "月份无效。", "月が無効です。", "الشهر غير صالح.", "Mois non valide.", "Ungültiger Monat.", "Mes no válido."],
         'Mode penyimpanan tidak valid.' => ["Invalid save mode.", "保存方式无效。", "保存方法が無効です。", "طريقة الحفظ غير صالحة.", "Mode d'enregistrement non valide.", "Ungültiger Speichermodus.", "Modo de guardado no válido."],
         'Daftar realisasi tidak valid.' => ["Invalid list of actuals.", "实际值列表无效。", "実績の一覧が無効です。", "قائمة النتائج غير صالحة.", "Liste de résultats non valide.", "Ungültige Liste der Ist-Werte.", "Lista de resultados no válida."],

@@ -126,6 +126,23 @@ Sebelum dipakai sungguhan, ganti semua password dan matikan tampilan akun contoh
 - **Alur persetujuan.** Staf mengisi lalu mengajukan realisasi. Atasan langsung menyetujui atau mengembalikan dengan catatan. Realisasi yang sudah disetujui tidak bisa diubah sendiri oleh staf.
 - **Dashboard per level**, **Pohon KPI**, **Struktur Organisasi**, dan **Laporan** skor bulanan yang bisa disalin ke Excel.
 - **8 bahasa tampilan**: Indonesia, Mandarin, Jepang, Arab, Inggris, Prancis, Jerman, dan Spanyol. Lihat [Bahasa](#bahasa).
+- **Periode bebas.** Lihat [Memilih periode](#memilih-periode).
+
+### Memilih periode
+
+Tombol **Periode** di kanan atas membuka kalender dua kolom:
+
+1. Di kolom **Mulai**, pilih tahun lalu bulan awal. Contoh: April 2026.
+2. Di kolom **Selesai**, pilih tahun lalu bulan akhir. Contoh: November 2026. Periode boleh melewati pergantian tahun, misalnya November 2025 sampai Februari 2026.
+3. Bila perlu, pakai tab **Bulan**, **Kuartal**, **Semester**, atau **Tahun** di samping. Dengan tab Kuartal, sekali klik langsung memilih tiga bulan penuh.
+4. Klik **Terapkan**. **Batal** atau tombol Esc menutup kalender tanpa mengubah apa pun.
+
+Setelah diterapkan:
+
+- **Rata-rata skor** dihitung dari semua bulan dalam periode. Rata-rata ini tampil di Beranda, KPI Saya, Tim, dan Laporan.
+- Laporan hanya menampilkan kolom bulan dalam periode, ditambah kolom rata-rata. Tombol salin ke Excel ikut menyalin kolom yang sama.
+- Hal yang sifatnya bulanan, seperti mengisi realisasi, menyetujui, dan skor bulanan, memakai **bulan terakhir** periode. Untuk mengisi data bulan yang sudah lewat (termasuk tahun lalu), cukup pilih periode yang berakhir di bulan itu.
+- Periode awal setelah masuk adalah Januari sampai bulan berjalan pada **Tahun penilaian** di Pengaturan. Pilihan Anda disimpan di browser.
 
 ## Hak akses
 

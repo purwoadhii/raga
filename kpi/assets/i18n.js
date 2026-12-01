@@ -175,7 +175,6 @@ window.KPI_I18N = {
     [`Simpan draf`, `Save draft`, `保存草稿`, `下書き保存`, `حفظ كمسودة`, `Enregistrer le brouillon`, `Entwurf speichern`, `Guardar borrador`],
     [`Ajukan ke atasan`, `Submit to superior`, `提交上级`, `上司に提出`, `إرسال إلى الرئيس المباشر`, `Soumettre au supérieur`, `Zur Freigabe einreichen`, `Enviar al superior`],
     [`Riwayat skor bulanan`, `Monthly score history`, `月度得分记录`, `月別スコアの履歴`, `سجل الدرجات الشهرية`, `Historique mensuel des scores`, `Monatlicher Scoreverlauf`, `Historial mensual de puntuación`],
-    [`Rata-rata {0} sampai {1}:`, `Average {0} through {1}:`, `{0}年截至{1}的平均值：`, `{0}年{1}までの平均：`, `المتوسط {0} حتى {1}:`, `Moyenne {0} jusqu'à {1} :`, `Durchschnitt {0} bis {1}:`, `Promedio {0} hasta {1}:`],
 
     /* Detail orang */
     [`Rata-rata timnya`, `Team average`, `其团队平均`, `チーム平均`, `متوسط فريقه`, `Moyenne de son équipe`, `Durchschnitt des Teams`, `Promedio de su equipo`],
@@ -198,7 +197,6 @@ window.KPI_I18N = {
     [`Nama`, `Name`, `姓名`, `名前`, `الاسم`, `Nom`, `Name`, `Nombre`],
     [`Level`, `Level`, `级别`, `レベル`, `المستوى`, `Niveau`, `Ebene`, `Nivel`],
     [`Skor {0}`, `Score {0}`, `{0}得分`, `{0}スコア`, `الدرجة {0}`, `Score {0}`, `Score {0}`, `Puntuación {0}`],
-    [`Rata-rata`, `Average`, `平均`, `平均`, `المتوسط`, `Moyenne`, `Durchschnitt`, `Promedio`],
 
     /* Pohon KPI */
     [`jumlah otomatis`, `automatic sum`, `自动求和`, `自動合計`, `مجموع تلقائي`, `somme automatique`, `automatische Summe`, `suma automática`],
@@ -235,7 +233,6 @@ window.KPI_I18N = {
     [`Skor bulanan {0}`, `Monthly scores {0}`, `{0}年月度得分`, `{0}年の月別スコア`, `الدرجات الشهرية {0}`, `Scores mensuels {0}`, `Monats-Scores {0}`, `Puntuaciones mensuales {0}`],
     [`Klik nama untuk detail. Tombol salin menyalin tabel agar bisa ditempel ke Excel.`, `Click a name for details. The copy button copies the table so you can paste it into Excel.`, `点击姓名查看详情。复制按钮可复制表格，以便粘贴到Excel。`, `名前をクリックすると詳細を表示します。コピーボタンで表をコピーし、Excelに貼り付けられます。`, `انقر على الاسم لعرض التفاصيل. زر النسخ ينسخ الجدول لتلصقه في Excel.`, `Cliquez sur un nom pour le détail. Le bouton Copier copie le tableau pour le coller dans Excel.`, `Klicken Sie auf einen Namen für Details. Die Kopier-Schaltfläche kopiert die Tabelle zum Einfügen in Excel.`, `Haga clic en un nombre para ver el detalle. El botón copiar copia la tabla para pegarla en Excel.`],
     [`Salin tabel`, `Copy table`, `复制表格`, `表をコピー`, `نسخ الجدول`, `Copier le tableau`, `Tabelle kopieren`, `Copiar tabla`],
-    [`Rata² s.d. {0}`, `Avg. to {0}`, `截至{0}平均`, `{0}までの平均`, `المتوسط حتى {0}`, `Moy. jusqu'à {0}`, `Ø bis {0}`, `Prom. hasta {0}`],
     [`Analisis`, `Analysis`, `分析`, `分析`, `التحليل`, `Analyse`, `Analyse`, `Análisis`],
     [`Laporan Kinerja`, `Performance Report`, `绩效报表`, `業績レポート`, `تقرير الأداء`, `Rapport de performance`, `Leistungsbericht`, `Informe de rendimiento`],
 
@@ -345,6 +342,24 @@ window.KPI_I18N = {
     [`Anggota {0}`, `Members of {0}`, `{0}的成员`, `{0}のメンバー`, `أعضاء {0}`, `Membres de {0}`, `Mitglieder von {0}`, `Miembros de {0}`],
     [`Role Anda ({0}) bisa mengatur KPI semua anggota di {1}.`, `Your role ({0}) can manage the KPIs of every member in {1}.`, `您的角色（{0}）可以管理{1}所有成员的KPI。`, `あなたのロール（{0}）では、{1}のすべてのメンバーのKPIを管理できます。`, `يتيح لك دورك ({0}) إدارة مؤشرات أداء جميع الأعضاء في {1}.`, `Votre rôle ({0}) permet de gérer les KPI de tous les membres de {1}.`, `Mit Ihrer Rolle ({0}) verwalten Sie die KPIs aller Mitglieder in {1}.`, `Su rol ({0}) le permite gestionar los KPI de todos los miembros de {1}.`],
     [`Skor hanya tampil untuk Anda, tim Anda, dan {0}.`, `Scores are shown only for you, your team and {0}.`, `仅显示您、您的团队和{0}的得分。`, `スコアはあなた、あなたのチーム、{0}のみ表示されます。`, `تظهر الدرجات لك ولفريقك و{0} فقط.`, `Les scores ne s'affichent que pour vous, votre équipe et {0}.`, `Scores werden nur für Sie, Ihr Team und {0} angezeigt.`, `Las puntuaciones solo se muestran para usted, su equipo y {0}.`],
-    [`Seluruh perusahaan`, `Whole company`, `全公司`, `全社`, `الشركة كلها`, `Toute l'entreprise`, `Ganzes Unternehmen`, `Toda la empresa`]
+    [`Seluruh perusahaan`, `Whole company`, `全公司`, `全社`, `الشركة كلها`, `Toute l'entreprise`, `Ganzes Unternehmen`, `Toda la empresa`],
+    [`Pilih periode`, `Choose period`, `选择期间`, `期間を選択`, `اختر الفترة`, `Choisir la période`, `Zeitraum wählen`, `Elegir periodo`],
+    [`Mulai`, `Start`, `开始`, `開始`, `البداية`, `Début`, `Beginn`, `Inicio`],
+    [`Selesai`, `End`, `结束`, `終了`, `النهاية`, `Fin`, `Ende`, `Fin`],
+    [`Tahun sebelumnya`, `Previous year`, `上一年`, `前年`, `السنة السابقة`, `Année précédente`, `Vorheriges Jahr`, `Año anterior`],
+    [`Tahun berikutnya`, `Next year`, `下一年`, `翌年`, `السنة التالية`, `Année suivante`, `Nächstes Jahr`, `Año siguiente`],
+    [`Tahun mulai`, `Start year`, `开始年份`, `開始年`, `سنة البداية`, `Année de début`, `Startjahr`, `Año de inicio`],
+    [`Tahun selesai`, `End year`, `结束年份`, `終了年`, `سنة النهاية`, `Année de fin`, `Endjahr`, `Año de fin`],
+    [`Satuan periode`, `Period unit`, `期间单位`, `期間の単位`, `وحدة الفترة`, `Unité de période`, `Zeitraumeinheit`, `Unidad del periodo`],
+    [`Bulan`, `Month`, `月`, `月`, `شهر`, `Mois`, `Monat`, `Mes`],
+    [`Kuartal`, `Quarter`, `季度`, `四半期`, `ربع سنة`, `Trimestre`, `Quartal`, `Trimestre`],
+    [`Semester`, `Half year`, `半年`, `半期`, `نصف سنة`, `Semestre`, `Halbjahr`, `Semestre`],
+    [`Tahun`, `Year`, `年`, `年`, `سنة`, `Année`, `Jahr`, `Año`],
+    [`Tahun buku {0} – {1}`, `FY {0} – {1}`, `财年 {0} – {1}`, `会計年度 {0}～{1}`, `السنة المالية {0} – {1}`, `Exercice {0} – {1}`, `GJ {0} – {1}`, `Año fiscal {0} – {1}`],
+    [`Tanggal mulai`, `Start date`, `开始日期`, `開始日`, `تاريخ البداية`, `Date de début`, `Startdatum`, `Fecha de inicio`],
+    [`Tanggal selesai`, `End date`, `结束日期`, `終了日`, `تاريخ النهاية`, `Date de fin`, `Enddatum`, `Fecha de fin`],
+    [`{0} bulan`, `Months: {0}`, `{0} 个月`, `{0} か月`, `عدد الأشهر: {0}`, `Mois : {0}`, `Monate: {0}`, `Meses: {0}`],
+    [`Terapkan`, `Apply`, `应用`, `適用`, `تطبيق`, `Appliquer`, `Übernehmen`, `Aplicar`],
+    [`berdasarkan rata-rata skor periode ini`, `based on the average score for this period`, `基于本期间的平均得分`, `この期間の平均スコアに基づく`, `بناءً على متوسط درجة هذه الفترة`, `d'après le score moyen de cette période`, `basierend auf dem Durchschnittswert dieses Zeitraums`, `según la puntuación media de este periodo`]
   ]
 };
