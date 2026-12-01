@@ -28,7 +28,11 @@ const IC={
  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c.7-4 3.8-6 8-6s7.3 2 8 6"/>',
  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>',
  eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
- logo:'<path d="M5 19V13M10 19V9M15 19V11M20 19V5"/><path d="M4 9l5-4 5 3 6-5"/>'
+ logo:'<path d="M5 19V13M10 19V9M15 19V11M20 19V5"/><path d="M4 9l5-4 5 3 6-5"/>',
+ cal:'<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+ down:'<path d="M6 9l6 6 6-6"/>',
+ prev:'<path d="M15 6l-6 6 6 6"/>',
+ next:'<path d="M9 6l6 6-6 6"/>'
 };
 const ico=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[n]}</svg>`;
 
@@ -51,9 +55,9 @@ const UI=Object.assign({logo:'assets/logo.png',logoOwn:false,art:null,showArt:tr
 if(!UI.loginLogo){UI.loginLogo=UI.logo;UI.loginLogoOwn=UI.logoOwn}
 /* login=true: logo halaman masuk (bisa berbeda dari logo perusahaan di menu Tampilan sysAdmin). */
 const logoImg=(cls,size,alt,login)=>`<img class="${cls}${(login?UI.loginLogoOwn:UI.logoOwn)?' own':''}" src="${esc(login?UI.loginLogo:UI.logo)}" alt="${alt}"${size?` width="${size}" height="${size}"`:''}>`;
-let P={page:'home',month:new Date().getMonth(),view:null,lang:'id',rlv:'all',wide:'all'};
-function loadPref(){try{const p=JSON.parse(store.get(PREF)||'null');if(p){delete p.lang;Object.assign(P,p)}}catch(e){}}
-function savePref(){store.set(PREF,JSON.stringify({page:P.page,month:P.month,view:P.view,rlv:P.rlv,wide:P.wide}))}
+let P={page:'home',from:null,to:null,py:null,view:null,lang:'id',rlv:'all',wide:'all'};
+function loadPref(){try{const p=JSON.parse(store.get(PREF)||'null');if(p){delete p.lang;delete p.month;Object.assign(P,p)}}catch(e){}}
+function savePref(){store.set(PREF,JSON.stringify({page:P.page,from:P.from,to:P.to,py:P.py,view:P.view,rlv:P.rlv,wide:P.wide}))}
 
 /* ===== Bahasa =====
  * Teks di program ini ditulis dalam bahasa Indonesia dan sekaligus menjadi kunci terjemahan.
@@ -73,8 +77,31 @@ const LOC=()=>(LANG_BY[P.lang]||LANGS[0]).locale||'id-ID';
 const DEC=()=>(1.5).toLocaleString(LOC()).replace(/\d/g,'')||',';
 const isRtl=()=>(LANG_BY[P.lang]||{}).dir==='rtl';
 function monthNames(style){try{const f=new Intl.DateTimeFormat(LOC(),{month:style,timeZone:'UTC'}),a=[];for(let i=0;i<12;i++)a.push(f.format(new Date(Date.UTC(2021,i,15))));return a}catch(e){return null}}
-/** Nama bulan beserta tahun penilaian, mis. "Januari 2026" atau "2026年1月". */
-function monY(i){if(P.lang==='id')return MONF_ID[i]+' '+S.year;try{return new Intl.DateTimeFormat(LOC(),{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(Date.UTC(S.year,i,15)))}catch(e){return MONF[i]+' '+S.year}}
+/* ===== Periode =====
+ * Bulan disimpan sebagai angka mutlak: tahun × 12 + bulan (0 = Januari). Dengan begitu periode
+ * bisa melewati pergantian tahun, misalnya November 2025 sampai Februari 2026. */
+const YM=(y,m)=>y*12+m, yOf=a=>Math.floor(a/12), mOf=a=>((a%12)+12)%12;
+const monS=a=>MON[mOf(a)];
+/** Nama bulan beserta tahunnya, mis. "Januari 2026" atau "2026年1月". */
+function monY(a){const y=yOf(a),i=mOf(a);if(P.lang==='id')return MONF_ID[i]+' '+y;try{return new Intl.DateTimeFormat(LOC(),{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(Date.UTC(y,i,15)))}catch(e){return MONF[i]+' '+y}}
+/** Nama periode: satu bulan ("November 2026") atau rentang ("Apr–Nov 2026"). */
+function rangeLabel(f,t){if(f===t)return monY(t);
+  if(P.lang==='zh'||P.lang==='ja'){const sep=P.lang==='zh'?'至':'～';return yOf(f)===yOf(t)?`${yOf(t)}年${mOf(f)+1}月${sep}${mOf(t)+1}月`:monY(f)+sep+monY(t)}
+  const d=a=>new Date(Date.UTC(yOf(a),mOf(a),15));
+  try{return new Intl.DateTimeFormat(LOC(),{month:'short',year:'numeric',timeZone:'UTC'}).formatRange(d(f),d(t))}
+  catch(e){return yOf(f)===yOf(t)?monS(f)+'–'+monS(t)+' '+yOf(t):monS(f)+' '+yOf(f)+' – '+monS(t)+' '+yOf(t)}}
+const perLabel=()=>rangeLabel(P.from,P.to);
+const inPer=a=>a>=P.from&&a<=P.to;
+/** Tahun yang dicakup periode, mis. "2026" atau "2025–2026". */
+const perYears=()=>yOf(P.from)===yOf(P.to)?String(yOf(P.to)):yOf(P.from)+'–'+yOf(P.to);
+/** Bulan di grafik: seluruh tahun yang dicakup periode. */
+function chartMonths(){const a=[];for(let i=YM(yOf(P.from),0);i<=YM(yOf(P.to),11);i++)a.push(i);return a}
+/** Bulan di dalam periode. */
+function perMonths(){const a=[];for(let i=P.from;i<=P.to;i++)a.push(i);return a}
+/** Periode awal: Januari sampai bulan ini pada tahun penilaian (seperti sebelumnya: rata-rata sejak Januari). */
+function defPeriod(){const n=new Date(),ny=n.getFullYear(),y=S.year,to=YM(y,y===ny?n.getMonth():y<ny?11:0);return [YM(y,0),to]}
+function fixPeriod(){const ok=v=>Number.isInteger(v)&&v>=YM(2000,0)&&v<=YM(2100,11);
+  if(P.py!==S.year||!ok(P.from)||!ok(P.to)||P.from>P.to){[P.from,P.to]=defPeriod();P.py=S.year}}
 function applyLang(){const L=LANG_BY[P.lang]||LANGS[0],h=document.documentElement;P.lang=L.code;h.lang=L.html||L.code;h.dir=L.dir||'ltr';
   MON=P.lang==='id'?MON_ID.slice():monthNames('short')||MON_ID.slice();MONF=P.lang==='id'?MONF_ID.slice():P.lang==='zh'?MON.slice():monthNames('long')||MONF_ID.slice()}
 function saveLang(c){const p=location.pathname,dir=p.slice(0,p.lastIndexOf('/')+1)||'/';
@@ -90,7 +117,7 @@ function langPicker(cls){const groups=[['asia',N_('Asia')],['europe',N_('Eropa')
 
 /* ===== Penghubung ke server ===== */
 let CSRF=BOOT.csrf||'', busy=false;
-function applyData(d){S=d;cache.clear();if(P.month>11||P.month<0)P.month=0}
+function applyData(d){S=d;cache.clear();fixPeriod()}
 async function api(action,payload){
   let r,j=null;
   try{r=await fetch('api.php',{method:'POST',credentials:'same-origin',cache:'no-store',
@@ -164,7 +191,8 @@ function ach(k,m){const v=actual(k,m);if(v==null)return null;const t=+k.target;l
 function score(id,m){const key='s|'+id+'|'+m;if(cache.has(key))return cache.get(key);
   let sw=0,s=0;kpisOf(id).forEach(k=>{const a=ach(k,m);if(a!=null){sw+=+k.weight;s+=a*k.weight}});
   const r=sw?s/sw:null;cache.set(key,r);return r}
-function ytd(id,m){const a=[];for(let i=0;i<=m;i++){const s=score(id,i);if(s!=null)a.push(s)}return a.length?a.reduce((x,y)=>x+y,0)/a.length:null}
+/** Rata-rata skor bulanan selama periode yang dipilih (bulan tanpa data tidak dihitung). */
+function avgPer(id){const a=[];for(let i=P.from;i<=P.to;i++){const s=score(id,i);if(s!=null)a.push(s)}return a.length?a.reduce((x,y)=>x+y,0)/a.length:null}
 function avgScore(list,m){const a=list.map(u=>score(u.id,m)).filter(x=>x!=null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null}
 function rating(s){if(s==null)return{key:'na',label:tx('Belum ada data')};if(s>=100)return{key:'r1',label:tx('Melampaui Target')};if(s>=90)return{key:'r2',label:tx('Memenuhi Target')};if(s>=75)return{key:'r3',label:tx('Perlu Perhatian')};return{key:'r4',label:tx('Di Bawah Target')}}
 const pill=s=>{const r=rating(s);return `<span class="pill ${r.key}">${r.label}</span>`};
@@ -184,20 +212,25 @@ function ring(s,sm){const r=rating(s),R=sm?30:50,C=2*Math.PI*R,f=s==null?0:Math.
   <div class="v"><b class="num">${s==null?'–':fmt(s,1)}</b>${sm?'':`<span>${tx('skor KPI')}</span>`}</div></div>`}
 function track(a){const r=rating(a);const w=a==null?0:a/S.cap*100;return `<div class="track"><i class="fill-${r.key}" style="width:${w}%"></i><em style="inset-inline-start:${100/S.cap*100}%"></em></div>`}
 function av(u,cls=''){return `<div class="av lv-${u.level} ${cls}">${esc(initials(u.name))}</div>`}
-function lineChart(series,m){
+/** Grafik skor per bulan. series[].values mengikuti urutan months (angka bulan mutlak). */
+function lineChart(series,months){
+  const n=months.length,multi=yOf(months[0])!==yOf(months[n-1]);
   const sm=window.innerWidth<600,W=sm?380:640,H=sm?240:230,L=30,R=MON.some(x=>x.length>4)?24:10,T=12,B=26;
   const all=series.flatMap(s=>s.values).filter(v=>v!=null);
   let ymin=Math.min(60,Math.floor((Math.min(...all,100)-5)/10)*10);ymin=Math.max(0,ymin);const ymax=S.cap;
-  const x=i=>L+i*(W-L-R)/11, y=v=>T+(ymax-v)/(ymax-ymin)*(H-T-B);
+  const x=i=>L+i*(W-L-R)/Math.max(1,n-1), y=v=>T+(ymax-v)/(ymax-ymin)*(H-T-B);
+  const step=Math.max(1,Math.ceil(n/(sm?6:12))),half=(W-L-R)/Math.max(1,n-1)/2;
   let g='';
   for(let t=ymin;t<=ymax;t+=20){g+=`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)" stroke-width="1"/><text x="${L-6}" y="${y(t)+4}" text-anchor="end">${t}</text>`}
   g+=`<line x1="${L}" x2="${W-R}" y1="${y(100)}" y2="${y(100)}" stroke="var(--fg)" stroke-opacity=".4" stroke-dasharray="4 4"/><text x="${W-R}" y="${y(100)-5}" text-anchor="end">${tx('target 100')}</text>`;
-  g+=`<rect x="${x(m)-14}" y="${T}" width="28" height="${H-T-B}" fill="var(--accent-soft)" opacity=".7"/>`;
-  MON.forEach((mn,i)=>{if(sm&&i%2&&i!==m)return;g+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle" ${i===m?'style="fill:var(--fg);font-weight:700"':''}>${mn}</text>`});
+  const i0=months.indexOf(P.from),i1=months.indexOf(P.to);
+  if(i0>=0&&i1>=0){const a=x(i0)-Math.min(14,half),b=x(i1)+Math.min(14,half);g+=`<rect class="per-band" x="${a}" y="${T}" width="${b-a}" height="${H-T-B}" fill="var(--accent-soft)" opacity=".7"/>`}
+  months.forEach((a,i)=>{const on=inPer(a);if(i%step&&a!==P.to)return;
+    g+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle" ${on?'style="fill:var(--fg);font-weight:700"':''}>${multi&&mOf(a)===0?yOf(a):monS(a)}</text>`});
   series.forEach(s=>{let d='',pen=false;s.values.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)+' ';pen=true});
     if(s.area){const pts=s.values.map((v,i)=>v==null?null:[x(i),y(v)]).filter(Boolean);if(pts.length>1)g+=`<path d="M${pts[0][0]} ${y(ymin)} ${pts.map(p=>'L'+p[0]+' '+p[1]).join(' ')} L${pts[pts.length-1][0]} ${y(ymin)}Z" fill="${s.color}" opacity=".09"/>`}
     g+=`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.w||2.5}" ${s.dash?'stroke-dasharray="5 4"':''} stroke-linejoin="round" stroke-linecap="round"/>`;
-    s.values.forEach((v,i)=>{if(v!=null)g+=`<circle cx="${x(i)}" cy="${y(v)}" r="${i===m?5:3}" fill="${i===m?s.color:'var(--surface)'}" stroke="${s.color}" stroke-width="2"><title>${s.name} ${MON[i]}: ${fmt(v,1)}</title></circle>`})});
+    s.values.forEach((v,i)=>{const a=months[i],on=inPer(a);if(v!=null)g+=`<circle cx="${x(i)}" cy="${y(v)}" r="${a===P.to?5:on?4:3}" fill="${on?s.color:'var(--surface)'}" stroke="${s.color}" stroke-width="2"><title>${s.name} ${monY(a)}: ${fmt(v,1)}</title></circle>`})});
   return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${tx('Tren skor KPI per bulan')}">${g}</svg></div>
   <div class="legend">${series.map(s=>`<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}</div>`}
 function barsPeople(list,m){
@@ -266,16 +299,16 @@ function shell(pg){const u=me();
     <div class="me-box">${av(u)}<div class="who"><b>${esc(u.name)}</b><span>${lvlLabel(u)}${roleLabel(u)?` · <span style="white-space:nowrap">${roleLabel(u)}</span>`:''}</span></div><button class="btn sm ghost" data-act="logout" title="${tx('Keluar')}" aria-label="${tx('Keluar')}">${ico('out')}</button></div>
   </aside><main class="main">
     <header class="top"><div><div class="eyebrow">${pg.eyebrow||''}</div><h1>${pg.title}</h1></div>
-    <div class="top-tools">${pg.noPeriod?'':`<label class="period">${tx('Periode')}<select class="inline" id="period">${MONF.map((n,i)=>`<option value="${i}" ${i===P.month?'selected':''}>${monY(i)}</option>`).join('')}</select></label>`}${langPicker('top-lang')}</div></header>
+    <div class="top-tools">${pg.noPeriod?'':`<div class="period"><span id="pp-lbl">${tx('Periode')}</span><button type="button" class="inline pp-btn" id="pp-btn" data-act="pp-open" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="pp-lbl pp-val">${ico('cal')}<span id="pp-val">${perLabel()}</span>${ico('down')}</button><div class="pp" id="pp" role="dialog" aria-label="${tx('Pilih periode')}" hidden></div></div>`}${langPicker('top-lang')}</div></header>
     <div class="content">${pg.html}</div></main></div>`}
 
 /* ===== Halaman: Beranda ===== */
 function pageHome(){
-  const u=me(),m=P.month,s=score(u.id,m),subs=descendants(u.id),direct=childrenUsers(u.id),ks=kpisOf(u.id);
+  const u=me(),m=P.to,s=score(u.id,m),subs=descendants(u.id),direct=childrenUsers(u.id),ks=kpisOf(u.id);
   const sup=userById(u.parentId);
   let html=`<div class="card hero">${ring(s)}<div class="info"><div class="eyebrow">${lvlLabel(u)} · ${esc(u.dept)}</div><h2>${tx('Halo, {0}',esc(u.name.split(' ')[0]))}</h2>
     <div>${pill(s)} <span class="muted small">${tx('skor {0}',monY(m))}${sup?` · ${tx('atasan: {0}',esc(sup.name))}`:''}</span></div>
-    <div class="hero-stats"><div><b class="num">${fs(ytd(u.id,m))}</b><span>${tx('Rata-rata {0}',MON[0]+'–'+MON[m])}</span></div><div><b class="num">${ks.length}</b><span>${tx('KPI aktif')}</span></div>
+    <div class="hero-stats"><div><b class="num">${fs(avgPer(u.id))}</b><span>${tx('Rata-rata {0}',perLabel())}</span></div><div><b class="num">${ks.length}</b><span>${tx('KPI aktif')}</span></div>
     <div><b class="num">${ks.filter(k=>{const a=ach(k,m);return a!=null&&a>=100}).length}/${ks.length}</b><span>${tx('KPI tercapai')}</span></div></div></div>
     <button class="btn primary" data-act="go" data-page="mine">${ico('mine')} ${tx('Lihat KPI Saya')}</button></div>`;
   if(subs.length){const ts=subs.map(x=>score(x.id,m));const low=ts.filter(x=>x!=null&&x<90).length;const pend=pendingFor(u.id).length;
@@ -284,16 +317,16 @@ function pageHome(){
     <div class="card tile"><span class="eyebrow">${tx('Memenuhi target')}</span><b class="num">${ts.filter(x=>x!=null&&x>=90).length}</b><span class="sub">${tx('skor ≥ 90')}</span></div>
     <div class="card tile"><span class="eyebrow">${tx('Perlu perhatian')}</span><b class="num" style="color:${low?'var(--r4)':'inherit'}">${low}</b><span class="sub">${tx('skor di bawah 90')}</span></div>
     <div class="card tile clickrow" data-act="go" data-page="approve"><span class="eyebrow">${tx('Menunggu persetujuan')}</span><b class="num" style="color:${pend?'var(--gold)':'inherit'}">${pend}</b><span class="sub">${tx('realisasi dari bawahan langsung')}</span></div></div>`}
-  const series=[{name:tx('Skor saya'),color:'var(--accent)',values:MON.map((_,i)=>score(u.id,i)),area:true}];
-  if(subs.length)series.push({name:tx('Rata-rata tim'),color:'var(--gold)',values:MON.map((_,i)=>avgScore(subs,i)),dash:true,w:2});
-  const right=direct.length?`<div class="card"><div class="card-h"><div><h2>${tx('Skor bawahan langsung')}</h2><p>${MONF[m]} · ${tx('garis tipis = target 100')}</p></div></div>${barsPeople(direct.slice().sort((a,b)=>(score(b.id,m)??-1)-(score(a.id,m)??-1)),m)}</div>`
-    :`<div class="card"><div class="card-h"><div><h2>${tx('Capaian KPI saya')}</h2><p>${MONF[m]}</p></div></div><div class="bars">${ks.map(k=>{const a=ach(k,m),r=rating(a);return `<div class="bar-row" data-act="go" data-page="mine"><div class="lbl">${esc(k.name)}</div><div class="val num" style="color:var(--${r.key==='na'?'muted':r.key})">${a==null?'–':fmt(a,0)+'%'}</div>${track(a)}</div>`}).join('')}</div></div>`;
-  html+=`<div class="cols"><div class="card"><div class="card-h"><div><h2>${tx('Tren skor {0}',S.year)}</h2><p>${tx('Skor tertimbang bulanan, skala 0–{0}',S.cap)}</p></div></div>${lineChart(series,m)}</div>${right}</div>`;
+  const CM=chartMonths(),series=[{name:tx('Skor saya'),color:'var(--accent)',values:CM.map(a=>score(u.id,a)),area:true}];
+  if(subs.length)series.push({name:tx('Rata-rata tim'),color:'var(--gold)',values:CM.map(a=>avgScore(subs,a)),dash:true,w:2});
+  const right=direct.length?`<div class="card"><div class="card-h"><div><h2>${tx('Skor bawahan langsung')}</h2><p>${monY(m)} · ${tx('garis tipis = target 100')}</p></div></div>${barsPeople(direct.slice().sort((a,b)=>(score(b.id,m)??-1)-(score(a.id,m)??-1)),m)}</div>`
+    :`<div class="card"><div class="card-h"><div><h2>${tx('Capaian KPI saya')}</h2><p>${monY(m)}</p></div></div><div class="bars">${ks.map(k=>{const a=ach(k,m),r=rating(a);return `<div class="bar-row" data-act="go" data-page="mine"><div class="lbl">${esc(k.name)}</div><div class="val num" style="color:var(--${r.key==='na'?'muted':r.key})">${a==null?'–':fmt(a,0)+'%'}</div>${track(a)}</div>`}).join('')}</div></div>`;
+  html+=`<div class="cols"><div class="card"><div class="card-h"><div><h2>${tx('Tren skor {0}',perYears())}</h2><p>${tx('Skor tertimbang bulanan, skala 0–{0}',S.cap)}</p></div></div>${lineChart(series,CM)}</div>${right}</div>`;
   // KPI perlu perhatian
   const scope=[u,...subs];const att=[];
   scope.forEach(p=>kpisOf(p.id).forEach(k=>{const a=ach(k,m);if(a!=null&&a<90)att.push({p,k,a})}));
   att.sort((a,b)=>a.a-b.a);
-  html+=`<div class="card"><div class="card-h"><div><h2>${tx('KPI yang perlu perhatian')}</h2><p>${subs.length?tx('Capaian di bawah 90% pada {0} di seluruh tim Anda',MONF[m]):tx('Capaian di bawah 90% pada {0}',MONF[m])}</p></div><span class="tag">${att.length} KPI</span></div>
+  html+=`<div class="card"><div class="card-h"><div><h2>${tx('KPI yang perlu perhatian')}</h2><p>${subs.length?tx('Capaian di bawah 90% pada {0} di seluruh tim Anda',monY(m)):tx('Capaian di bawah 90% pada {0}',monY(m))}</p></div><span class="tag">${att.length} KPI</span></div>
   ${att.length?`<div class="tbl-wrap"><table><thead><tr><th>KPI</th><th>${tx('Pemilik')}</th><th class="r">${tx('Target')}</th><th class="r">${tx('Realisasi')}</th><th>${tx('Capaian')}</th></tr></thead><tbody>
   ${att.slice(0,10).map(({p,k,a})=>`<tr class="clickrow" data-act="person" data-id="${p.id}"><td class="kname"><b>${esc(k.name)}</b></td><td><div class="pname">${av(p)}<div><b>${esc(p.name)}</b><span>${esc(p.dept)}</span></div></div></td>
   <td class="r num">${fmt(k.target,decOf(k))} <span class="muted small">${esc(k.unit)}</span></td><td class="r num">${fmt(actual(k,m),decOf(k))}</td><td class="achcell"><b class="num" style="color:var(--${rating(a).key})">${fmt(a,1)}%</b>${track(a)}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">${tx('Semua KPI berjalan sesuai target bulan ini.')}</div>`}</div>`;
@@ -302,7 +335,7 @@ function pageHome(){
 
 /* ===== Tabel KPI ===== */
 function kpiTable(owner,opt={}){
-  const m=P.month,v=me(),ks=kpisOf(owner.id);
+  const m=P.to,v=me(),ks=kpisOf(owner.id);
   const editDef=canDef(v,owner.id), input=opt.input, isCeo=owner.level==='ceo';
   const approve=owner.parentId===v.id;
   if(!ks.length)return `<div class="empty">${tx('Belum ada KPI untuk {0}.',esc(owner.name))} ${editDef?tx('Klik "Tambah KPI" untuk membuat.'):tx('KPI akan ditetapkan oleh atasan.')}</div>`;
@@ -323,13 +356,13 @@ function kpiTable(owner,opt={}){
       <td class="r num">${a==null?'–':fmt(a*k.weight/100,1)}</td><td>${status}</td><td class="r" style="white-space:nowrap">${act}</td></tr>`}).join('');
   const ws=weightSum(owner.id),s=score(owner.id,m);
   return `${ws!==100?`<div class="warnbox" style="margin-bottom:12px">${tx('Total bobot KPI {0}%. Sebaiknya tepat 100%.',fmt(ws))}</div>`:''}
-  <div class="tbl-wrap"><table><thead><tr><th>KPI</th><th class="r">${tx('Bobot')}</th><th class="r">${tx('Target / bln')}</th><th class="r">${tx('Realisasi {0}',MON[m])}</th><th>${tx('Capaian')}</th><th class="r">${tx('Skor')}</th><th>${tx('Status')}</th><th></th></tr></thead>
+  <div class="tbl-wrap"><table><thead><tr><th>KPI</th><th class="r">${tx('Bobot')}</th><th class="r">${tx('Target / bln')}</th><th class="r">${tx('Realisasi {0}',monS(m))}</th><th>${tx('Capaian')}</th><th class="r">${tx('Skor')}</th><th>${tx('Status')}</th><th></th></tr></thead>
   <tbody>${rows}</tbody><tfoot><tr><td>${tx('Total')}</td><td class="r num">${fmt(ws)}%</td><td></td><td></td><td>${pill(s)}</td><td class="r num">${fs(s)}</td><td colspan="2"></td></tr></tfoot></table></div>`;
 }
 
 /* ===== Halaman: KPI Saya ===== */
 function pageMine(){
-  const u=me(),m=P.month,s=score(u.id,m),hasManual=kpisOf(u.id).some(k=>k.rollup==='manual'),isCeo=u.level==='ceo';
+  const u=me(),m=P.to,s=score(u.id,m),hasManual=kpisOf(u.id).some(k=>k.rollup==='manual'),isCeo=u.level==='ceo';
   const ks=kpisOf(u.id), pend=ks.filter(k=>entry(k.id,m)?.status==='submitted').length;
   let html=`<div class="card"><div class="card-h"><div><h2>KPI ${esc(u.name)} · ${monY(m)}</h2><p>${tx('Isi realisasi bulan ini lalu ajukan ke atasan untuk disetujui. KPI bertanda "Otomatis" dihitung dari KPI bawahan.')}</p></div>
     <div class="row" style="align-items:center;gap:12px">${ring(s,true)}${canDef(u,u.id)?`<button class="btn" data-act="kpi-new" data-owner="${u.id}">${ico('plus')} ${tx('Tambah KPI')}</button>`:''}</div></div>
@@ -337,7 +370,7 @@ function pageMine(){
     ${hasManual?`<div class="actions-bar"><div class="grow">${isCeo?tx('Sebagai CEO, realisasi Anda langsung tercatat sebagai disetujui.'):pend?tx('{0} realisasi sedang menunggu persetujuan atasan.',pend):tx('Simpan draf jika belum final. Realisasi yang sudah disetujui tidak dapat diubah.')}</div>
     ${isCeo?`<button class="btn primary" data-act="save-act" data-mode="approved">${tx('Simpan realisasi')}</button>`:`<button class="btn" data-act="save-act" data-mode="draft">${tx('Simpan draf')}</button><button class="btn primary" data-act="save-act" data-mode="submitted">${tx('Ajukan ke atasan')}</button>`}</div>`:''}
   </div>`;
-  html+=`<div class="card"><div class="card-h"><div><h2>${tx('Riwayat skor bulanan')}</h2><p>${tx('Rata-rata {0} sampai {1}:',S.year,MON[m])} <b class="num">${fs(ytd(u.id,m))}</b></p></div></div>${lineChart([{name:tx('Skor saya'),color:'var(--accent)',values:MON.map((_,i)=>score(u.id,i)),area:true}],m)}</div>`;
+  html+=`<div class="card"><div class="card-h"><div><h2>${tx('Riwayat skor bulanan')}</h2><p>${tx('Rata-rata {0}',perLabel())}: <b class="num">${fs(avgPer(u.id))}</b></p></div></div>${lineChart([{name:tx('Skor saya'),color:'var(--accent)',values:chartMonths().map(a=>score(u.id,a)),area:true}],chartMonths())}</div>`;
   return {eyebrow:lvlLabel(u)+' · '+esc(u.dept),title:tx('KPI Saya'),html};
 }
 
@@ -345,32 +378,32 @@ function pageMine(){
 function pagePerson(){
   const v=me(),u=userById(P.view);
   if(!u||!inScope(v.id,u.id)){P.page='team';return pageTeam()}
-  const m=P.month,s=score(u.id,m),chain=ancestors(u.id).reverse().filter(a=>inScope(v.id,a.id));
+  const m=P.to,s=score(u.id,m),chain=ancestors(u.id).reverse().filter(a=>inScope(v.id,a.id));
   const kids=childrenUsers(u.id);
   let html=`<div class="crumbs">${chain.map(a=>`<a data-act="person" data-id="${a.id}">${esc(a.name)}</a><span>›</span>`).join('')}<span>${esc(u.name)}</span></div>
   <div class="card hero">${ring(s)}<div class="info"><div class="eyebrow">${lvlLabel(u)} · ${esc(u.dept)}</div><h2>${esc(u.name)}</h2><div class="muted">${esc(u.title)}</div>
-  <div>${pill(s)}</div><div class="hero-stats"><div><b class="num">${fs(ytd(u.id,m))}</b><span>${tx('Rata-rata {0}',MON[0]+'–'+MON[m])}</span></div><div><b class="num">${kpisOf(u.id).length}</b><span>KPI</span></div>${kids.length?`<div><b class="num">${fs(avgScore(descendants(u.id),m))}</b><span>${tx('Rata-rata timnya')}</span></div>`:''}</div></div>
+  <div>${pill(s)}</div><div class="hero-stats"><div><b class="num">${fs(avgPer(u.id))}</b><span>${tx('Rata-rata {0}',perLabel())}</span></div><div><b class="num">${kpisOf(u.id).length}</b><span>KPI</span></div>${kids.length?`<div><b class="num">${fs(avgScore(descendants(u.id),m))}</b><span>${tx('Rata-rata timnya')}</span></div>`:''}</div></div>
   ${canDef(v,u.id)?`<button class="btn" data-act="kpi-new" data-owner="${u.id}">${ico('plus')} ${tx('Tambah KPI')}</button>`:''}</div>
   <div class="card"><div class="card-h"><div><h2>${tx('Daftar KPI')} · ${monY(m)}</h2><p>${canDef(v,u.id)?tx('Anda dapat mengubah KPI ini dan menurunkannya dari KPI atasannya.'):''}</p></div></div>${kpiTable(u)}</div>
-  <div class="cols"><div class="card"><div class="card-h"><div><h2>${tx('Tren skor')}</h2></div></div>${lineChart([{name:u.name,color:'var(--accent)',values:MON.map((_,i)=>score(u.id,i)),area:true}],m)}</div>
-  ${kids.length?`<div class="card"><div class="card-h"><div><h2>${tx('Bawahan langsung')}</h2><p>${MONF[m]}</p></div></div>${barsPeople(kids,m)}</div>`:`<div class="card"><div class="card-h"><h2>${tx('Profil')}</h2></div><div class="small" style="display:grid;gap:8px"><div><span class="muted">${tx('Atasan:')}</span> ${esc(userById(u.parentId)?.name||'–')}</div><div><span class="muted">${tx('Unit:')}</span> ${esc(u.dept)}</div><div><span class="muted">${tx('Level:')}</span> ${lvlLabel(u)}</div></div></div>`}</div>`;
+  <div class="cols"><div class="card"><div class="card-h"><div><h2>${tx('Tren skor')}</h2></div></div>${lineChart([{name:u.name,color:'var(--accent)',values:chartMonths().map(a=>score(u.id,a)),area:true}],chartMonths())}</div>
+  ${kids.length?`<div class="card"><div class="card-h"><div><h2>${tx('Bawahan langsung')}</h2><p>${monY(m)}</p></div></div>${barsPeople(kids,m)}</div>`:`<div class="card"><div class="card-h"><h2>${tx('Profil')}</h2></div><div class="small" style="display:grid;gap:8px"><div><span class="muted">${tx('Atasan:')}</span> ${esc(userById(u.parentId)?.name||'–')}</div><div><span class="muted">${tx('Unit:')}</span> ${esc(u.dept)}</div><div><span class="muted">${tx('Level:')}</span> ${lvlLabel(u)}</div></div></div>`}</div>`;
   return {eyebrow:tx('Detail kinerja'),title:esc(u.name),html};
 }
 
 /* ===== Halaman: Tim ===== */
 function pageTeam(){
-  const u=me(),m=P.month,wide=wideOn(u),subs=wide?wideList(u):descendants(u.id),hasTeam=childrenUsers(u.id).length>0,all=viewAll(u),edit=canManage(u)||!all;
+  const u=me(),m=P.to,wide=wideOn(u),subs=wide?wideList(u):descendants(u.id),hasTeam=childrenUsers(u.id).length>0,all=viewAll(u),edit=canManage(u)||!all;
   const rows=subs.map(p=>{const s=score(p.id,m),ws=weightSum(p.id);return `<tr class="clickrow team-row" data-act="person" data-id="${p.id}" data-q="${esc((p.name+' '+p.title+' '+p.dept).toLowerCase())}" style="--d:${p._d-1}">
     <td><div class="pname">${av(p)}<div><b>${esc(p.name)}</b><span>${esc(p.title)}</span></div></div></td><td><span class="tag">${lvlLabel(p)}</span></td>
-    <td class="r num">${kpisOf(p.id).length}${ws!==100?` <span class="tag gold" title="${tx('Total bobot')}">${ws}%</span>`:''}</td><td class="r num"><b>${fs(s)}</b></td><td class="r num">${fs(ytd(p.id,m))}</td><td>${pill(s)}</td></tr>`}).join('');
+    <td class="r num">${kpisOf(p.id).length}${ws!==100?` <span class="tag gold" title="${tx('Total bobot')}">${ws}%</span>`:''}</td><td class="r num"><b>${fs(s)}</b></td><td class="r num">${fs(avgPer(p.id))}</td><td>${pill(s)}</td></tr>`}).join('');
   const html=`<div class="card"><div class="card-h"><div><h2>${wide?(all?tx('Semua anggota'):tx('Anggota {0}',wideName(u))):tx('Anggota tim')} (${subs.length})</h2><p>${wide?(all?tx('Role Anda ({0}) bisa melihat KPI semua anggota.',roleLabel(u)):tx('Role Anda ({0}) bisa mengatur KPI semua anggota di {1}.',roleLabel(u),wideName(u)))+' ':''}${wide&&!edit?tx('Klik nama untuk melihat KPI-nya.'):tx('Klik nama untuk melihat dan mengatur KPI-nya.')}</p></div><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">${hasTeam?wideSel(u):''}<input class="search" id="team-q" type="search" placeholder="${tx('Cari nama atau unit…')}" aria-label="${tx('Cari anggota')}"></div></div>
-  <div class="tbl-wrap"><table><thead><tr><th>${tx('Nama')}</th><th>${tx('Level')}</th><th class="r">KPI</th><th class="r">${tx('Skor {0}',MON[m])}</th><th class="r">${tx('Rata-rata')}</th><th>${tx('Status')}</th></tr></thead><tbody id="team-body">${rows}</tbody></table></div></div>`;
+  <div class="tbl-wrap"><table><thead><tr><th>${tx('Nama')}</th><th>${tx('Level')}</th><th class="r">KPI</th><th class="r">${tx('Skor {0}',monS(m))}</th><th class="r">${tx('Rata-rata {0}',perLabel())}</th><th>${tx('Status')}</th></tr></thead><tbody id="team-body">${rows}</tbody></table></div></div>`;
   return {eyebrow:wide?esc(S.company):esc(u.dept),title:wide?(all?tx('Semua Anggota'):tx('Wilayah Kelola')):tx('Tim Saya'),html};
 }
 
 /* ===== Halaman: Pohon KPI ===== */
 function pageTree(){
-  const u=me(),m=P.month;
+  const u=me(),m=P.to;
   const node=(k,depth)=>{const o=userById(k.ownerId),kids=childKpis(k.id).filter(c=>inScope(u.id,c.ownerId)),a=ach(k,m),r=rating(a),d=decOf(k);
     return `<details ${depth<2?'open':''}><summary><div class="node"><span class="caret ${kids.length?'':'none'}">${ico('caret')}</span>
     <span class="lvl-dot" style="background:var(--${r.key==='na'?'line':r.key})"></span>
@@ -389,7 +422,7 @@ function pageTree(){
 
 /* ===== Halaman: Struktur Organisasi ===== */
 function pageOrg(){
-  const v=me(),m=P.month,isCeo=canManage(v),meCeo=v.level==='ceo';
+  const v=me(),m=P.to,isCeo=canManage(v),meCeo=v.level==='ceo';
   const pc=(u,cls='')=>{const sc=inScope(v.id,u.id);const s=sc?score(u.id,m):null;
     return `<div class="pc ${cls} ${sc?'click':''}" ${sc?`data-act="person" data-id="${u.id}"`:''}>${cls==='ceo'||cls==='div'?`<span class="lvl">${lvlLabel(u)}</span>`:''}${av(u)}<div class="t"><b>${esc(u.name)}</b><span>${esc(u.title)}</span></div>
     ${sc?`<span class="sc ${rating(s).key} num">${fs(s)}</span>`:''}${isCeo&&(meCeo||u.level!=='ceo')?`<button class="edit" data-act="user-edit" data-id="${u.id}" aria-label="${tx('Ubah {0}',esc(u.name))}">${ico('edit')}</button>`:''}</div>`};
@@ -411,7 +444,7 @@ function pageApprove(){
   const html=Object.keys(by).length?Object.values(by).map(items=>{const p=items[0].u;return `<div class="card"><div class="card-h"><div class="pname">${av(p)}<div><b>${esc(p.name)}</b><span>${esc(p.title)}</span></div></div>
     <button class="btn good sm" data-act="appr-all" data-id="${p.id}">${tx('Setujui semua')} (${items.length})</button></div>
     <div class="tbl-wrap"><table><thead><tr><th>KPI</th><th>${tx('Periode')}</th><th class="r">${tx('Target')}</th><th class="r">${tx('Realisasi')}</th><th>${tx('Capaian')}</th><th></th></tr></thead><tbody>
-    ${items.sort((a,b)=>a.m-b.m).map(({k,m,e})=>{const a0=ach(k,m),d=decOf(k);return `<tr><td class="kname"><b>${esc(k.name)}</b><div class="up">${tx('Diajukan {0}',esc(e.at||''))}</div></td><td>${MONF[m]}</td><td class="r num">${fmt(k.target,d)} <span class="muted small">${esc(k.unit)}</span></td><td class="r num"><b>${fmt(e.v,d)}</b></td>
+    ${items.sort((a,b)=>a.m-b.m).map(({k,m,e})=>{const a0=ach(k,m),d=decOf(k);return `<tr><td class="kname"><b>${esc(k.name)}</b><div class="up">${tx('Diajukan {0}',esc(e.at||''))}</div></td><td>${monY(m)}</td><td class="r num">${fmt(k.target,d)} <span class="muted small">${esc(k.unit)}</span></td><td class="r num"><b>${fmt(e.v,d)}</b></td>
     <td class="achcell"><b class="num" style="color:var(--${rating(a0).key})">${fmt(a0,1)}%</b>${track(a0)}</td><td class="r" style="white-space:nowrap"><button class="btn sm good" data-act="appr" data-k="${k.id}" data-m="${m}">${tx('Setujui')}</button> <button class="btn sm" data-act="rej" data-k="${k.id}" data-m="${m}">${tx('Kembalikan')}</button></td></tr>`}).join('')}</tbody></table></div></div>`}).join('')
     :`<div class="card empty">${tx('Tidak ada realisasi yang menunggu persetujuan Anda.')}</div>`;
   return {eyebrow:tx('Alur kerja'),title:tx('Persetujuan Realisasi'),html,noPeriod:true};
@@ -420,18 +453,18 @@ function pageApprove(){
 /* ===== Halaman: Laporan ===== */
 function reportPeople(u){return wideOn(u)?wideList(u):[u,...descendants(u.id)]}
 function pageReport(){
-  const u=me(),m=P.month,lv=P.rlv||'all',all=reportPeople(u);
+  const u=me(),lv=P.rlv||'all',all=reportPeople(u),PM=perMonths(),multi=yOf(P.from)!==yOf(P.to);
   const list=all.filter(p=>lv==='all'||p.level===lv);
-  const cnt={r1:0,r2:0,r3:0,r4:0,na:0};list.forEach(p=>cnt[rating(score(p.id,m)).key]++);
+  const cnt={r1:0,r2:0,r3:0,r4:0,na:0};list.forEach(p=>cnt[rating(avgPer(p.id)).key]++);
   const n=list.length||1;
   const levels=['all',...['ceo','div','unit','staff'].filter(l=>all.some(p=>p.level===l))];
-  const html=`<div class="card"><div class="card-h"><div><h2>${tx('Sebaran penilaian')} · ${MONF[m]}</h2><p>${tx('{0} orang',list.length)}</p></div>
+  const html=`<div class="card"><div class="card-h"><div><h2>${tx('Sebaran penilaian')} · ${perLabel()}</h2><p>${tx('{0} orang',list.length)}${P.from!==P.to?' · '+tx('berdasarkan rata-rata skor periode ini'):''}</p></div>
     <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">${wideSel(u)}<select class="inline" id="rlv" aria-label="${tx('Filter level')}">${levels.map(l=>`<option value="${l}" ${l===lv?'selected':''}>${l==='all'?tx('Semua level'):lvlName(l)}</option>`).join('')}</select></div></div>
     <div class="stack">${['r1','r2','r3','r4','na'].map(k=>cnt[k]?`<i class="fill-${k}" style="width:${cnt[k]/n*100}%" title="${rating({r1:110,r2:95,r3:80,r4:50,na:null}[k]).label}: ${cnt[k]}"></i>`:'').join('')}</div>
     <div class="legend">${[['r1',tx('Melampaui (≥100)')],['r2',tx('Memenuhi (90–99)')],['r3',tx('Perlu perhatian (75–89)')],['r4',tx('Di bawah target (<75)')],['na',tx('Belum ada data')]].map(([k,l])=>`<span><i class="fill-${k}"></i>${l}: <b>${cnt[k]}</b></span>`).join('')}</div></div>
-  <div class="card"><div class="card-h"><div><h2>${tx('Skor bulanan {0}',S.year)}</h2><p>${tx('Klik nama untuk detail. Tombol salin menyalin tabel agar bisa ditempel ke Excel.')}</p></div><button class="btn" data-act="copy-report">${ico('copy')} ${tx('Salin tabel')}</button></div>
-  <div class="tbl-wrap"><table class="heat"><thead><tr><th>${tx('Nama')}</th>${MON.map(x=>`<th class="c">${x}</th>`).join('')}<th class="c">${tx('Rata² s.d. {0}',MON[m])}</th></tr></thead><tbody>
-  ${list.map(p=>`<tr class="clickrow" data-act="person" data-id="${p.id}"><td><div class="pname">${av(p)}<div><b>${esc(p.name)}</b><span>${esc(p.dept)}</span></div></div></td>${MON.map((_,i)=>{const s=score(p.id,i);return `<td class="h num ${rating(s).key}">${s==null?'·':fmt(s,0)}</td>`}).join('')}<td class="h num ${rating(ytd(p.id,P.month)).key}"><b>${fs(ytd(p.id,P.month))}</b></td></tr>`).join('')}
+  <div class="card"><div class="card-h"><div><h2>${tx('Skor bulanan {0}',perYears())}</h2><p>${tx('Klik nama untuk detail. Tombol salin menyalin tabel agar bisa ditempel ke Excel.')}</p></div><button class="btn" data-act="copy-report">${ico('copy')} ${tx('Salin tabel')}</button></div>
+  <div class="tbl-wrap"><table class="heat"><thead><tr><th>${tx('Nama')}</th>${PM.map(a=>`<th class="c">${monS(a)}${multi?`<small>${yOf(a)}</small>`:''}</th>`).join('')}<th class="c avg">${tx('Rata-rata {0}',perLabel())}</th></tr></thead><tbody>
+  ${list.map(p=>`<tr class="clickrow" data-act="person" data-id="${p.id}"><td><div class="pname">${av(p)}<div><b>${esc(p.name)}</b><span>${esc(p.dept)}</span></div></div></td>${PM.map(a=>{const s=score(p.id,a);return `<td class="h num ${rating(s).key}">${s==null?'·':fmt(s,0)}</td>`}).join('')}<td class="h num avg ${rating(avgPer(p.id)).key}"><b>${fs(avgPer(p.id))}</b></td></tr>`).join('')}
   </tbody></table></div></div>`;
   return {eyebrow:wideOn(u)?esc(S.company):tx('Analisis'),title:tx('Laporan Kinerja'),html};
 }
@@ -489,9 +522,43 @@ function userForm(u){
   <div class="err" id="u-err"></div>
   <div class="foot">${!isNew&&u.parentId?`<button class="btn danger left" data-act="user-del" data-id="${u.id}">${tx('Hapus anggota')}</button>`:''}<button class="btn" data-act="close">${tx('Batal')}</button><button class="btn primary" data-act="user-save" data-id="${isNew?'':u.id}">${tx('Simpan')}</button></div>`)}
 
+/* ===== Pemilih periode =====
+ * Bulan mulai dan bulan selesai (boleh beda tahun). Bulan/Kuartal/Semester/Tahun menentukan
+ * satuan saat bulan diklik: mulai dibulatkan ke awal satuan, selesai ke akhir satuan. */
+let PP=null;
+const PP_UNIT={month:1,q:3,h:6,y:12};
+const uStart=(a,n)=>a-mOf(a)%n, uEnd=(a,n)=>uStart(a,n)+n-1;
+function ppYears(){const ny=new Date().getFullYear();let lo=Math.min(S.year,ny,yOf(P.from)),hi=Math.max(S.year,ny,yOf(P.to));
+  Object.values(S.actuals).forEach(o=>Object.keys(o).forEach(k=>{const y=yOf(+k);if(y<lo)lo=y;if(y>hi)hi=y}));
+  return [Math.max(2000,lo-1),Math.min(2100,hi+1)]}
+function ppOpen(){const el=$('#pp');if(!el)return;if(PP){ppClose();return}
+  const [lo,hi]=ppYears();PP={from:P.from,to:P.to,mode:P.ppm||'month',ys:yOf(P.from),ye:yOf(P.to),lo,hi};
+  el.hidden=false;$('#pp-btn').setAttribute('aria-expanded','true');ppDraw('.pp-grid button.on')}
+function ppClose(){PP=null;const el=$('#pp');if(el){el.hidden=true;el.innerHTML=''}const b=$('#pp-btn');if(b)b.setAttribute('aria-expanded','false')}
+function ppDate(d){try{return new Intl.DateTimeFormat(LOC(),{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'}).format(d)}catch(e){return d.toISOString().slice(0,10)}}
+function ppDraw(focus){const el=$('#pp');if(!el||!PP)return;
+  const col=w=>{const y=w==='s'?PP.ys:PP.ye;let g='';
+    for(let i=0;i<12;i++){const a=YM(y,i),off=w==='e'&&a<PP.from,on=w==='s'?a===PP.from:a===PP.to,cls=on?'on':a>=PP.from&&a<=PP.to?'in':'';
+      g+=`<button type="button" class="${cls}" data-act="pp-m" data-w="${w}" data-a="${a}" aria-pressed="${on}" aria-label="${esc(monY(a))}"${off?' disabled':''}>${esc(MON[i])}</button>`}
+    let o='';for(let yy=PP.lo;yy<=PP.hi;yy++)o+=`<option value="${yy}"${yy===y?' selected':''}>${yy}</option>`;
+    return `<div class="pp-col"><div class="pp-h">${w==='s'?tx('Mulai'):tx('Selesai')}</div>
+      <div class="pp-yr"><button type="button" class="pp-nav" data-act="pp-y" data-w="${w}" data-d="-1" aria-label="${tx('Tahun sebelumnya')}"${y<=PP.lo?' disabled':''}>${ico('prev')}</button>
+      <select data-pp-year="${w}" aria-label="${w==='s'?tx('Tahun mulai'):tx('Tahun selesai')}">${o}</select>
+      <button type="button" class="pp-nav" data-act="pp-y" data-w="${w}" data-d="1" aria-label="${tx('Tahun berikutnya')}"${y>=PP.hi?' disabled':''}>${ico('next')}</button></div>
+      <div class="pp-grid">${g}</div></div>`};
+  const modes=[['month',tx('Bulan')],['q',tx('Kuartal')],['h',tx('Semester')],['y',tx('Tahun')]];
+  const d0=new Date(Date.UTC(yOf(PP.from),mOf(PP.from),1)),d1=new Date(Date.UTC(yOf(PP.to),mOf(PP.to)+1,0));
+  el.innerHTML=`<div class="pp-cal">${col('s')}${col('e')}</div>
+    <div class="pp-side"><div class="pp-tabs" role="group" aria-label="${tx('Satuan periode')}">${modes.map(([k,l])=>`<button type="button" data-act="pp-mode" data-v="${k}" aria-pressed="${PP.mode===k}" class="${PP.mode===k?'on':''}">${l}</button>`).join('')}</div>
+    <div class="pp-fy">${tx('Tahun buku {0} – {1}',esc(MON[0]),esc(MON[11]))}</div>
+    <div class="pp-dates"><output aria-label="${tx('Tanggal mulai')}">${ppDate(d0)}</output><output aria-label="${tx('Tanggal selesai')}">${ppDate(d1)}</output></div>
+    <div class="pp-sum"><b>${esc(rangeLabel(PP.from,PP.to))}</b><span>${tx('{0} bulan',PP.to-PP.from+1)}</span></div>
+    <div class="pp-act"><button type="button" class="btn primary" data-act="pp-apply">${tx('Terapkan')}</button><button type="button" class="btn" data-act="pp-cancel">${tx('Batal')}</button></div></div>`;
+  const f=focus&&el.querySelector(focus);if(f)f.focus()}
+
 /* ===== Render ===== */
 const PAGES={home:pageHome,mine:pageMine,team:pageTeam,person:pagePerson,tree:pageTree,org:pageOrg,approve:pageApprove,report:pageReport,settings:pageSettings};
-function render(){cache.clear();const u=me();
+function render(){cache.clear();PP=null;const u=me();
   if(!u){$('#app').innerHTML=viewLogin();return}
   const allowed=navItems(u).map(x=>x[0]).concat('person');if(!allowed.includes(P.page))P.page='home';
   $('#app').innerHTML=shell(PAGES[P.page]());savePref()}
@@ -513,24 +580,24 @@ const A={
   logout(){run(async()=>{try{await api('logout')}catch(e){}S=null;P.page='home';P.view=null;savePref();render()})},
   go(el){go(el.dataset.page)},
   person(el){if(el.dataset.id===S.meId)return go('mine');go('person',el.dataset.id)},
-  'save-act'(el){const mode=el.dataset.mode==='submitted'?'submitted':'draft',m=P.month,items=[];let bad=false;
+  'save-act'(el){const mode=el.dataset.mode==='submitted'?'submitted':'draft',m=P.to,items=[];let bad=false;
     $$('[data-kin]').forEach(inp=>{inp.style.borderColor='';const raw=inp.value.trim();
       if(raw===''){items.push({kpiId:inp.dataset.kin,value:null});return}
       const v=Number(raw.replace(',','.'));
       if(isNaN(v)||v<0){bad=true;inp.style.borderColor='var(--r4)';return}
       items.push({kpiId:inp.dataset.kin,value:v})});
     if(bad){toast(tx('Ada nilai yang tidak valid. Gunakan angka, misalnya 1250 atau 95,5.'));return}
-    run(async()=>{const r=await api('save_actuals',{year:S.year,month:m,mode,items});render();
+    run(async()=>{const r=await api('save_actuals',{year:yOf(m),month:mOf(m),mode,items});render();
       toast(r.saved?(mode==='submitted'?tx('{0} realisasi diajukan ke atasan',r.saved):tx('{0} realisasi tersimpan',r.saved)):tx('Belum ada realisasi yang diisi'))})},
-  appr(el){run(async()=>{await api('approve',{kpiId:el.dataset.k,month:+el.dataset.m,year:S.year});render();toast(tx('Realisasi disetujui'))})},
+  appr(el){const m=+el.dataset.m;run(async()=>{await api('approve',{kpiId:el.dataset.k,month:mOf(m),year:yOf(m)});render();toast(tx('Realisasi disetujui'))})},
   'appr-all'(el){run(async()=>{const r=await api('approve_all',{userId:el.dataset.id});render();toast(tx('{0} realisasi disetujui',r.saved))})},
   rej(el){const k=kpiById(el.dataset.k),m=+el.dataset.m;
-    openModal(`<div><div class="eyebrow">${tx('Kembalikan realisasi')}</div><h2 style="font-size:18px;margin-top:4px">${esc(k.name)} · ${MONF[m]}</h2></div>
+    openModal(`<div><div class="eyebrow">${tx('Kembalikan realisasi')}</div><h2 style="font-size:18px;margin-top:4px">${esc(k.name)} · ${monY(m)}</h2></div>
     <label class="field">${tx('Catatan untuk {0}',esc(userById(k.ownerId).name))}<textarea id="rej-note" placeholder="${tx('mis. Mohon lampirkan bukti pendukung.')}"></textarea></label>
     <div class="err" id="rej-err"></div>
     <div class="foot"><button class="btn" data-act="close">${tx('Batal')}</button><button class="btn primary" data-act="rej-ok" data-k="${k.id}" data-m="${m}">${tx('Kembalikan')}</button></div>`)},
   'rej-ok'(el){const note=$('#rej-note').value.trim();
-    runForm('#rej-err',async()=>{await api('reject',{kpiId:el.dataset.k,month:+el.dataset.m,year:S.year,note});closeModal();render();toast(tx('Realisasi dikembalikan dengan catatan'))})},
+    const m=+el.dataset.m;runForm('#rej-err',async()=>{await api('reject',{kpiId:el.dataset.k,month:mOf(m),year:yOf(m),note});closeModal();render();toast(tx('Realisasi dikembalikan dengan catatan'))})},
   'kpi-new'(el){kpiForm(null,el.dataset.owner)},
   'kpi-edit'(el){const k=kpiById(el.dataset.id);kpiForm(Object.assign({},k),k.ownerId)},
   'kpi-save'(el){const g=id=>$(id).value.trim();
@@ -548,6 +615,17 @@ const A={
   'user-del'(el){if(childrenUsers(el.dataset.id).length){$('#u-err').textContent=tx('Pindahkan dulu bawahannya ke atasan lain sebelum menghapus.');return}
     if(!el.classList.contains('armed')){el.classList.add('armed');el.textContent=tx('Klik lagi untuk hapus');return}
     runForm('#u-err',async()=>{await api('user_delete',{id:el.dataset.id});closeModal();render();toast(tx('Anggota dihapus'))})},
+  'pp-open'(){ppOpen()},
+  'pp-cancel'(){ppClose();$('#pp-btn')?.focus()},
+  'pp-apply'(){if(!PP)return;P.from=PP.from;P.to=PP.to;P.ppm=PP.mode;ppClose();render();$('#pp-btn')?.focus()},
+  'pp-y'(el){const k=el.dataset.w==='s'?'ys':'ye';PP[k]=Math.min(PP.hi,Math.max(PP.lo,PP[k]+(+el.dataset.d)));ppDraw(`[data-act=pp-y][data-w=${el.dataset.w}][data-d="${el.dataset.d}"]:not([disabled])`)},
+  'pp-mode'(el){PP.mode=el.dataset.v;const n=PP_UNIT[PP.mode];PP.from=uStart(PP.from,n);PP.to=Math.max(uEnd(PP.to,n),uEnd(PP.from,n));
+    PP.ys=yOf(PP.from);PP.ye=yOf(PP.to);ppDraw(`[data-act=pp-mode][data-v=${PP.mode}]`)},
+  'pp-m'(el){const a=+el.dataset.a,n=PP_UNIT[PP.mode];
+    if(el.dataset.w==='s'){PP.from=uStart(a,n);if(PP.to<uEnd(PP.from,n))PP.to=uEnd(PP.from,n)}
+    else PP.to=Math.max(uEnd(a,n),uEnd(PP.from,n));
+    if(PP.ye<yOf(PP.from))PP.ye=yOf(PP.to);
+    ppDraw(`[data-act=pp-m][data-w=${el.dataset.w}][data-a="${el.dataset.w==='s'?PP.from:PP.to}"]`)},
   close(){closeModal()},
   'modal-bg'(el,ev){if(ev.target===el)closeModal()},
   'pin-save'(){const old=$('#pin0').value,a=$('#pin1').value,b=$('#pin2').value;
@@ -559,14 +637,14 @@ const A={
   'set-save'(){const d={company:$('#set-co').value.trim(),cap:$('#set-cap').value,year:$('#set-year').value};
     if($('#set-demo'))d.demoMode=$('#set-demo').checked;
     run(async()=>{await api('settings_save',d);render();toast(tx('Pengaturan disimpan'))})},
-  'copy-report'(){const u=me(),list=reportPeople(u).filter(p=>(P.rlv||'all')==='all'||p.level===P.rlv);
-    const rows=[[tx('Nama'),tx('Jabatan'),tx('Unit'),...MON,tx('Rata-rata')].join('\t'),...list.map(p=>[p.name,p.title,p.dept,...MON.map((_,i)=>{const s=score(p.id,i);return s==null?'':s.toFixed(1).replace('.',DEC())}),(ytd(p.id,P.month)??0).toFixed(1).replace('.',DEC())].join('\t'))].join('\n')
+  'copy-report'(){const u=me(),list=reportPeople(u).filter(p=>(P.rlv||'all')==='all'||p.level===P.rlv),PM=perMonths(),num=v=>v==null?'':v.toFixed(1).replace('.',DEC());
+    const rows=[[tx('Nama'),tx('Jabatan'),tx('Unit'),...PM.map(a=>monS(a)+' '+yOf(a)),tx('Rata-rata {0}',perLabel())].join('\t'),...list.map(p=>[p.name,p.title,p.dept,...PM.map(a=>num(score(p.id,a))),num(avgPer(p.id))].join('\t'))].join('\n');
     navigator.clipboard?.writeText(rows).then(()=>toast(tx('Tabel disalin. Tempel di Excel dengan Ctrl+V')),()=>toast(tx('Browser menolak menyalin. Coba lagi.')))},
 };
-document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const f=A[el.dataset.act];if(f)f(el,e)});
-document.addEventListener('change',e=>{if(e.target.matches('[data-lang-sel]')){setLang(e.target.value);return}if(e.target.id==='period'){P.month=+e.target.value;render()}if(e.target.id==='rlv'){P.rlv=e.target.value;render()}if(e.target.id==='wide'){P.wide=e.target.value;render()}});
+document.addEventListener('click',e=>{if(PP&&!e.target.closest('.period'))ppClose();const el=e.target.closest('[data-act]');if(!el)return;const f=A[el.dataset.act];if(f)f(el,e)});
+document.addEventListener('change',e=>{if(e.target.matches('[data-lang-sel]')){setLang(e.target.value);return}if(e.target.matches('[data-pp-year]')){PP['y'+e.target.dataset.ppYear]=+e.target.value;ppDraw()}if(e.target.id==='rlv'){P.rlv=e.target.value;render()}if(e.target.id==='wide'){P.wide=e.target.value;render()}});
 document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='lg-form')A.login()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(PP){ppClose();$('#pp-btn')?.focus();return}closeModal()});
 document.addEventListener('input',e=>{if(e.target.id==='team-q'){const q=e.target.value.toLowerCase();$$('#team-body tr').forEach(tr=>tr.hidden=q&&!tr.dataset.q.includes(q))}});
 loadPref();
 initLang();
