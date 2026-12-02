@@ -134,6 +134,8 @@ async function api(action,payload){
   if(j.data)applyData(j.data);
   return j;
 }
+/** Ambil token CSRF baru (untuk halaman masuk yang sesinya sudah habis). */
+async function freshCsrf(){try{const r=await fetch('api.php?action=csrf',{credentials:'same-origin',cache:'no-store'});const j=await r.json();if(j&&j.csrf)CSRF=j.csrf}catch(e){}}
 function apiFail(e){
   if(e.status===419){toast(tx('Sesi berakhir, halaman dimuat ulang.'));setTimeout(()=>location.reload(),1200);return}
   if(e.status===401){S=null;render();toast(e.message);return}
@@ -585,7 +587,9 @@ const A={
     err.textContent='';
     if(!un||!pw){err.textContent=t('err');return}
     if(busy)return;busy=true;btn.disabled=true;
-    api('login',{username:un,password:pw})
+    const send=()=>api('login',{username:un,password:pw});
+    // Sesi habis (halaman lama terbuka, atau baru keluar): ambil token baru lalu coba sekali lagi.
+    send().catch(async e=>{if(e.status!==419)throw e;await freshCsrf();return send()})
       .then(()=>{P.page='home';P.view=null;render();toast(tx('Selamat datang, {0}',me().name))})
       .catch(e=>{err.textContent=e.message;btn.disabled=false})
       .finally(()=>{busy=false})},

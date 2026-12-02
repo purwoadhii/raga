@@ -378,7 +378,10 @@ function kpi_handle(string $action, array $in): array
                 kpi_log((string)$u['id'], 'logout', $u['username']);
             }
             kpi_logout();
-            return ['ok' => true];
+            // Sesi baru untuk halaman masuk, supaya bisa langsung masuk lagi (dengan akun lain) tanpa memuat ulang halaman.
+            session_id(session_create_id());
+            kpi_session_start();
+            return ['ok' => true, 'csrf' => kpi_csrf_token()];
         }
 
         case 'bootstrap': {
