@@ -1,7 +1,8 @@
 <?php
 /**
  * Satu-satunya titik masuk API. Semua permintaan dikirim sebagai JSON POST,
- * kecuali unduhan cadangan data (GET ?action=export&download=1).
+ * kecuali unduhan cadangan data (GET ?action=export&download=1) dan pengambilan
+ * token CSRF baru untuk halaman masuk (GET ?action=csrf).
  */
 
 declare(strict_types=1);
@@ -35,6 +36,12 @@ try {
     kpi_session_start();
 
     $isGet    = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET';
+    if ($isGet && ($_GET['action'] ?? '') === 'csrf') {
+        // Halaman masuk yang token-nya sudah tidak berlaku (sesi habis atau baru keluar) mengambil token baru.
+        // Hanya bisa dibaca dari halaman aplikasi ini sendiri (tanpa CORS).
+        echo json_encode(['ok' => true, 'csrf' => kpi_csrf_token()]);
+        exit;
+    }
     $download = $isGet && (($_GET['action'] ?? '') === 'export');
 
     if ($download) {
