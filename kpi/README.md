@@ -61,10 +61,12 @@ Menu **Tampilan** di `/sysAdmin` mengatur tampilan aplikasi KPI untuk semua angg
 | Bagian | Isi |
 | --- | --- |
 | Warna template | Delapan warna siap pakai (Biru navy bawaan, Biru cerah, Toska, Hijau, Merah marun, Ungu, Oranye, Abu-abu grafit) atau warna sendiri. Mengubah warna tombol, menu, tautan, dan panel halaman masuk, termasuk di tampilan gelap |
+| Tampilan gelap | Warna latar, menu, dan kartu saat aplikasi tampil gelap: delapan warna siap pakai (Biru malam bawaan, Navy, Abu-abu arang, Abu-abu redup, Biru petrol, Hijau hutan, Ungu terong, Cokelat kopi) atau warna sendiri. Warna sendiri yang terlalu terang atau mencolok otomatis digelapkan supaya tulisan tetap terbaca |
 | Logo | Logo perusahaan di menu aplikasi, halaman admin, tab browser, dan halaman masuk (bila logo halaman masuk tidak diisi) |
 | Halaman masuk | Logo halaman masuk (boleh berbeda dari logo perusahaan; bila kosong memakai logo perusahaan), gambar ilustrasi di sisi kiri (pengganti ilustrasi bawaan), gambar latar, warna latar (ikut warna template atau warna sendiri; tulisan di panel kiri otomatis putih atau gelap supaya tetap terbaca), dan pilihan menyembunyikan ilustrasi |
 | Setelah masuk | Latar di belakang isi aplikasi: abu-abu bawaan, abu-abu dengan sentuhan warna template, warna sendiri (judul halaman otomatis terang bila warnanya gelap, dan di tampilan gelap warnanya dibuat lebih gelap), atau gambar latar dengan tiga tingkat kejelasan |
 
+- Aplikasi tampil gelap bila perangkat anggota memakai mode gelap. Setiap anggota juga bisa memilih **Ikuti perangkat**, **Terang**, atau **Gelap** di menu **Pengaturan** aplikasi, kartu **Tampilan**. Pilihan anggota disimpan di browser yang dipakai.
 - Gambar yang diterima: PNG, JPG, WEBP, atau GIF, paling besar 5 MB (bisa lebih kecil bila `upload_max_filesize` di hosting lebih kecil). Setiap gambar bisa dikembalikan ke bawaan dengan tombol **Pakai bawaan lagi**.
 - Gambar disimpan di folder `uploads/`, bukan di database, jadi tidak ikut di cadangan `.sql`. Saat memindahkan aplikasi, salin juga folder ini. Folder ini harus bisa ditulis server; Status server infraAdmin memeriksanya.
 - `uploads/.htaccess` mencegah file selain gambar dibuka dari folder ini.

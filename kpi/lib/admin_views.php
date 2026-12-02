@@ -679,6 +679,30 @@ function adm_ui_choice(string $name, string $value, bool $checked, string $img, 
         . '<span class="theme-name">' . $label . ($note !== '' ? '<small>' . $note . '</small>' : '') . '</span></label>';
 }
 
+/** Kartu Tampilan gelap: warna latar, menu, dan kartu saat aplikasi tampil gelap. */
+function adm_ui_dark_form(string $csrf, string $back): string
+{
+    $key   = kpi_ui_dark_key();
+    $saved = strtolower(kpi_ui_dark_color_saved());
+    $cards = '';
+    foreach (KPI_UI_DARKS as $k => [$label, $hex]) {
+        $cards .= adm_ui_choice('dark', $k, $k === $key, kpi_ui_dark_svg($hex), ht($label),
+            $k === KPI_UI_DEFAULT_DARK ? ht('Bawaan') : '');
+    }
+    $cards .= '<div class="theme own"><label class="theme-pick"><input type="radio" name="dark" value="custom"' . ($key === 'custom' ? ' checked' : '') . '>'
+        . '<img src="' . h(kpi_ui_dark_svg(kpi_ui_dark_fit($saved))) . '" alt="" width="160" height="96">'
+        . '<span class="theme-name">' . ht('Warna sendiri') . '<small>' . ht('Warna yang terlalu terang otomatis digelapkan') . '</small></span></label>'
+        . '<label class="color-field"><span>' . ht('Pilih warna') . '</span><input type="color" name="dark_color" value="' . h($saved) . '"></label>'
+        . '<input type="hidden" name="dark_color_was" value="' . h($saved) . '"></div>';
+
+    return '<form class="card form" id="ui-dark" method="post" action="' . ADM_SELF . '">' . adm_csrf_field($csrf)
+        . '<input type="hidden" name="_act" value="ui_dark_save">' . $back
+        . '<div><h2>' . ht('Tampilan gelap') . '</h2><p class="muted">'
+        . ht('Warna latar, menu, dan kartu saat aplikasi tampil gelap, yaitu bila perangkat anggota memakai mode gelap atau anggota memilih Gelap di menu Pengaturan aplikasi.') . '</p></div>'
+        . '<div class="themes">' . $cards . '</div>'
+        . '<div class="actions"><button class="btn primary" type="submit">' . ht('Simpan warna gelap') . '</button></div></form>';
+}
+
 function adm_view_appearance(array $ctx): string
 {
     $csrf   = $ctx['csrf'];
@@ -710,6 +734,8 @@ function adm_view_appearance(array $ctx): string
         . '<div><h2>' . ht('Warna template') . '</h2><p class="muted">' . ht('Warna tombol, menu, tautan, dan panel halaman masuk. Tampilan gelap ikut menyesuaikan.') . '</p></div>'
         . '<div class="themes">' . $themes . '</div>'
         . '<div class="actions"><button class="btn primary" type="submit">' . ht('Simpan warna') . '</button></div></form>'
+
+        . adm_ui_dark_form($csrf, $back)
 
         . '<section class="card" id="ui-brand"><div><h2>' . ht('Logo') . '</h2>'
         . '<p class="muted">' . ht('Gambar: PNG, JPG, WEBP, atau GIF, paling besar {0} MB.', kpi_ui_limit_mb()) . '</p></div>'

@@ -46,6 +46,11 @@ function uid(p){return p+Math.random().toString(36).slice(2,8)}
 function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2600)}
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+/* Mode tampilan pilihan anggota di browser ini: auto (ikuti perangkat), light, dark. index.php memasangnya lebih awal. */
+const THEME_KEY='kpi-app-theme';
+let THEME=(v=>v==='light'||v==='dark'?v:'auto')(store.get(THEME_KEY));
+function applyTheme(){const r=document.documentElement;if(THEME==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',THEME)}
+applyTheme();
 
 /* ===== State ===== */
 let S=null, cache=new Map();
@@ -470,6 +475,14 @@ function pageReport(){
 }
 
 /* ===== Halaman: Pengaturan ===== */
+/* Contoh kecil tampilan terang/gelap. Warnanya dari server (UI.modes), jadi warna gelap pilihan sysAdmin ikut tampil. */
+function modeSvg(v){
+  const M=UI.modes||{},L=M.light||{bg:'#F3F4F8',surface:'#FFFFFF',line:'#DCE0EB',accent:'#2E3D8F',fg:'#151A2E'},D=M.dark||{bg:'#0E1120',surface:'#161A2C',line:'#2B3150',accent:'#9AA8F2',fg:'#E7E9F3'};
+  const g=c=>{c=Object.fromEntries(Object.entries(c).map(([k,x])=>[k,esc(x)]));return `<rect width="120" height="72" fill="${c.bg}"/><rect width="30" height="72" fill="${c.surface}"/><rect x="30" width="1" height="72" fill="${c.line}"/><rect x="6" y="9" width="18" height="4" rx="2" fill="${c.fg}" opacity=".8"/><rect x="5" y="19" width="20" height="6" rx="2" fill="${c.accent}" opacity=".85"/><rect x="40" y="10" width="70" height="24" rx="4" fill="${c.surface}" stroke="${c.line}"/><rect x="46" y="17" width="30" height="3.5" rx="1.75" fill="${c.fg}" opacity=".8"/><rect x="46" y="25" width="44" height="3" rx="1.5" fill="${c.fg}" opacity=".35"/><rect x="40" y="40" width="33" height="23" rx="4" fill="${c.surface}" stroke="${c.line}"/><rect x="77" y="40" width="33" height="23" rx="4" fill="${c.surface}" stroke="${c.line}"/>`};
+  const body=v==='light'?g(L):v==='dark'?g(D):`<defs><clipPath id="mode-half"><polygon points="72,0 120,0 120,72 48,72"/></clipPath></defs>${g(L)}<g clip-path="url(#mode-half)">${g(D)}</g>`;
+  return `<svg viewBox="0 0 120 72" aria-hidden="true" focusable="false">${body}</svg>`;
+}
+const modeOpt=(v,label,note)=>`<label class="mode-opt"><span class="mode-prev">${modeSvg(v)}</span><span class="mode-row"><input type="radio" name="ui-mode" value="${v}"${THEME===v?' checked':''}><span><b>${label}</b><small>${note}</small></span></span></label>`;
 function pageSettings(){
   const u=me(),isCeo=canManage(u);
   let html=`<div class="card"><div class="card-h"><div><h2>${tx('Ganti password')}</h2><p>${tx('Username Anda: {0}.',`<b>${esc(unameOf(u))}</b>`)} ${tx('Username dan password dipakai untuk masuk ke aplikasi.')}</p></div></div>
@@ -477,6 +490,8 @@ function pageSettings(){
     <div class="grid2"><label class="field">${tx('Password baru')}<input id="pin1" type="password" maxlength="64" autocomplete="new-password"></label><label class="field">${tx('Ulangi password baru')}<input id="pin2" type="password" maxlength="64" autocomplete="new-password"></label></div>
     <div class="err" id="pin-err"></div>
     <div class="actions-bar"><button class="btn primary" data-act="pin-save">${tx('Simpan password')}</button></div></div>`;
+  html+=`<div class="card"><div class="card-h"><div><h2>${tx('Tampilan')}</h2><p>${tx('Pilih tampilan terang atau gelap. Pilihan ini hanya berlaku di browser ini.')}</p></div></div>
+    <div class="mode-opts" role="radiogroup" aria-label="${tx('Mode tampilan')}">${modeOpt('auto',tx('Ikuti perangkat'),tx('Terang atau gelap mengikuti pengaturan komputer atau ponsel.'))}${modeOpt('light',tx('Terang'),tx('Latar terang.'))}${modeOpt('dark',tx('Gelap'),tx('Latar gelap, nyaman di ruangan redup.'))}</div></div>`;
   if(isCeo)html+=`<div class="card"><div class="card-h"><div><h2>${tx('Perusahaan & penilaian')}</h2></div></div><div class="grid2">
     <label class="field">${tx('Nama perusahaan')}<input id="set-co" value="${esc(S.company)}"></label>
     <label class="field">${tx('Batas maksimal capaian per KPI (%)')}<input id="set-cap" type="number" min="100" max="200" value="${S.cap}"><span class="hint">${tx('Capaian di atas batas ini dihitung sama dengan batas. Umumnya 110–120%.')}</span></label>
@@ -642,7 +657,7 @@ const A={
     navigator.clipboard?.writeText(rows).then(()=>toast(tx('Tabel disalin. Tempel di Excel dengan Ctrl+V')),()=>toast(tx('Browser menolak menyalin. Coba lagi.')))},
 };
 document.addEventListener('click',e=>{if(PP&&!e.target.closest('.period'))ppClose();const el=e.target.closest('[data-act]');if(!el)return;const f=A[el.dataset.act];if(f)f(el,e)});
-document.addEventListener('change',e=>{if(e.target.matches('[data-lang-sel]')){setLang(e.target.value);return}if(e.target.matches('[data-pp-year]')){PP['y'+e.target.dataset.ppYear]=+e.target.value;ppDraw()}if(e.target.id==='rlv'){P.rlv=e.target.value;render()}if(e.target.id==='wide'){P.wide=e.target.value;render()}});
+document.addEventListener('change',e=>{if(e.target.matches('[data-lang-sel]')){setLang(e.target.value);return}if(e.target.name==='ui-mode'){THEME=e.target.value;if(THEME==='auto')store.del(THEME_KEY);else store.set(THEME_KEY,THEME);applyTheme();toast(tx('Tampilan diubah'));return}if(e.target.matches('[data-pp-year]')){PP['y'+e.target.dataset.ppYear]=+e.target.value;ppDraw()}if(e.target.id==='rlv'){P.rlv=e.target.value;render()}if(e.target.id==='wide'){P.wide=e.target.value;render()}});
 document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='lg-form')A.login()});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(PP){ppClose();$('#pp-btn')?.focus();return}closeModal()});
 document.addEventListener('input',e=>{if(e.target.id==='team-q'){const q=e.target.value.toLowerCase();$$('#team-body tr').forEach(tr=>tr.hidden=q&&!tr.dataset.q.includes(q))}});

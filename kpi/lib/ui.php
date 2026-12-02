@@ -46,6 +46,24 @@ const KPI_UI_APP_BG_COLOR = '#DCE6F5';
 /** Kejelasan gambar latar aplikasi: seberapa tebal lapisan warna di atasnya. */
 const KPI_UI_VEILS = ['soft' => 0.88, 'medium' => 0.74, 'strong' => 0.55];
 
+/**
+ * Warna latar tampilan gelap siap pakai: kunci => [nama, warna latar halaman]. Kunci pertama adalah bawaan.
+ * Warna menu, kartu, garis, dan tulisan diturunkan dari warna latar ini (lihat kpi_ui_dark_vars).
+ */
+const KPI_UI_DARKS = [
+    'malam'  => ['Biru malam', '#0E1120'],
+    'navy'   => ['Navy', '#0F1B33'],
+    'arang'  => ['Abu-abu arang', '#1B1D21'],
+    'redup'  => ['Abu-abu redup', '#272A30'],
+    'petrol' => ['Biru petrol', '#0D1F26'],
+    'hutan'  => ['Hijau hutan', '#0F1F1A'],
+    'terong' => ['Ungu terong', '#1A1528'],
+    'kopi'   => ['Cokelat kopi', '#1E1915'],
+];
+const KPI_UI_DEFAULT_DARK = 'malam';
+/** Tulisan utama di tampilan gelap; warna latar harus cukup gelap terhadap warna ini. */
+const KPI_UI_DARK_FG = '#E7E9F3';
+
 const KPI_UI_FILE_RE = '/^[a-z-]+-[0-9a-f]{12}\.(png|jpg|webp|gif)$/';
 
 /* ---------- Warna ---------- */
@@ -406,6 +424,81 @@ function kpi_ui_veil(): string
     return isset(KPI_UI_VEILS[$v]) ? $v : 'soft';
 }
 
+/* ---------- Tampilan gelap ---------- */
+
+/** Kunci warna tampilan gelap yang sedang dipakai: salah satu kunci KPI_UI_DARKS atau 'custom'. */
+function kpi_ui_dark_key(): string
+{
+    $k = (string)kpi_setting('ui_dark', KPI_UI_DEFAULT_DARK);
+    if ($k === 'custom') {
+        return preg_match('/^#[0-9A-Fa-f]{6}$/', (string)kpi_setting('ui_dark_color', '')) ? 'custom' : KPI_UI_DEFAULT_DARK;
+    }
+    return isset(KPI_UI_DARKS[$k]) ? $k : KPI_UI_DEFAULT_DARK;
+}
+
+/** Warna sendiri yang terakhir dipilih untuk tampilan gelap, apa adanya. */
+function kpi_ui_dark_color_saved(): string
+{
+    $c = (string)kpi_setting('ui_dark_color', '');
+    if (preg_match('/^#[0-9A-Fa-f]{6}$/', $c)) {
+        return strtoupper($c);
+    }
+    $k = kpi_ui_dark_key();
+    return KPI_UI_DARKS[$k === 'custom' ? KPI_UI_DEFAULT_DARK : $k][1];
+}
+
+/**
+ * Menyesuaikan warna sendiri supaya cocok sebagai latar gelap: warna yang terlalu terang
+ * digelapkan dan warna yang terlalu mencolok diredam, supaya tulisan tetap mudah dibaca.
+ */
+function kpi_ui_dark_fit(string $c): string
+{
+    [$h, $s, $l] = kpi_ui_hsl($c);
+    return kpi_ui_readable(kpi_ui_from_hsl($h, min($s, 0.55), $l), KPI_UI_DARK_FG, 11.0);
+}
+
+/** Warna latar halaman di tampilan gelap. */
+function kpi_ui_dark_bg(): string
+{
+    $k = kpi_ui_dark_key();
+    return $k === 'custom' ? kpi_ui_dark_fit(kpi_ui_dark_color_saved()) : KPI_UI_DARKS[$k][1];
+}
+
+/**
+ * Semua warna tampilan gelap yang diturunkan dari warna latar $bg dan warna template $base.
+ * Warna bawaan (biru malam) sama persis dengan assets/app.css.
+ */
+function kpi_ui_dark_vars(string $bg, string $base): array
+{
+    $t = kpi_ui_palette($base)['dark'];
+    if (strcasecmp($bg, KPI_UI_DARKS[KPI_UI_DEFAULT_DARK][1]) === 0) {
+        return ['bg' => '#0E1120', 'surface' => '#161A2C', 'surface-2' => '#1F2439', 'line' => '#2B3150', 'fg' => '#E7E9F3', 'muted' => '#9BA2BD',
+                'gold-soft' => '#3A2E16', 'r1s' => '#12352A', 'r2s' => '#11353A', 'r3s' => '#3B2E12', 'r4s' => '#40201D'] + $t;
+    }
+    [$h, $s, $l] = kpi_ui_hsl($bg);
+    $surface = kpi_ui_from_hsl($h, $s * 0.85, min(1.0, $l + 0.04));
+    $s2      = kpi_ui_from_hsl($h, $s * 0.78, min(1.0, $l + 0.08));
+    $soft    = static fn(string $c): string => kpi_ui_mix($c, $bg, 0.16);
+    $accent  = kpi_ui_readable($t['accent'], $surface, 6.0, true);
+    return [
+        'bg'          => $bg,
+        'surface'     => $surface,
+        'surface-2'   => $s2,
+        'line'        => kpi_ui_from_hsl($h, $s * 0.78, min(1.0, $l + 0.15)),
+        'fg'          => kpi_ui_from_hsl($h, min($s, 0.36), 0.93),
+        'muted'       => kpi_ui_readable(kpi_ui_from_hsl($h, min($s, 0.36) * 0.6, 0.67), $s2, 4.6, true),
+        'accent'      => $accent,
+        'accent-soft' => kpi_ui_mix($base, $surface, 0.35),
+        'lg-btn'      => $accent,
+        'lg-link'     => kpi_ui_readable($t['lg-link'], $surface, 6.0, true),
+        'gold-soft'   => $soft('#E2B35A'),
+        'r1s'         => $soft('#4BD394'),
+        'r2s'         => $soft('#45CBD1'),
+        'r3s'         => $soft('#F1BC4E'),
+        'r4s'         => $soft('#FF877C'),
+    ];
+}
+
 /* ---------- Keluaran untuk aplikasi ---------- */
 
 /** Data tampilan untuk assets/app.js (window.__BOOT__.ui). */
@@ -418,6 +511,20 @@ function kpi_ui_boot(): array
         'loginLogoOwn' => kpi_ui_image('login_logo') !== null || kpi_ui_image('logo') !== null,
         'art'     => kpi_ui_image('login_art'),
         'showArt' => kpi_ui_show_art(),
+        // Warna contoh untuk pilihan Terang dan Gelap di menu Pengaturan aplikasi.
+        'modes'   => kpi_ui_mode_samples(),
+    ];
+}
+
+/** Warna contoh tampilan terang dan gelap: latar, kartu, garis, aksen, dan tulisan. */
+function kpi_ui_mode_samples(): array
+{
+    $base = kpi_ui_color();
+    $l    = kpi_ui_palette($base)['light'];
+    $d    = kpi_ui_dark_vars(kpi_ui_dark_bg(), $base);
+    return [
+        'light' => ['bg' => '#F3F4F8', 'surface' => '#FFFFFF', 'line' => '#DCE0EB', 'accent' => $l['accent'], 'fg' => '#151A2E'],
+        'dark'  => ['bg' => $d['bg'], 'surface' => $d['surface'], 'line' => $d['line'], 'accent' => $d['accent'], 'fg' => $d['fg']],
     ];
 }
 
@@ -436,11 +543,19 @@ function kpi_ui_css(): string
     };
     $css = '';
 
+    // Tampilan gelap: warna template dan warna latar gelap pilihan sysAdmin.
+    $darkBg  = kpi_ui_dark_bg();
+    $darkDef = strcasecmp($darkBg, KPI_UI_DARKS[KPI_UI_DEFAULT_DARK][1]) === 0;
+    $darkMap = $darkDef ? $p['dark'] : kpi_ui_dark_vars($darkBg, $base);
     if (!$isDef) {
-        $dark = $vars($p['dark']);
-        $css .= ':root{' . $vars($p['light']) . '}'
-              . '@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){' . $dark . '}}'
+        $css .= ':root{' . $vars($p['light']) . '}';
+    }
+    if (!$isDef || !$darkDef) {
+        $dark = $vars($darkMap);
+        $css .= '@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){' . $dark . '}}'
               . ':root[data-theme="dark"]{' . $dark . '}';
+    }
+    if (!$isDef) {
         // Ilustrasi bawaan berwarna biru: geser warnanya mengikuti template.
         $rot = (int)round($p['hue'] - 222);
         $sat = $p['sat'] < 0.15 ? 0.15 : 1;
@@ -466,12 +581,12 @@ function kpi_ui_css(): string
     $mode = kpi_ui_app_bg_mode();
     if ($mode === 'tint') {
         $css .= '.app{background:' . kpi_ui_mix($base, '#F3F4F8', 0.10) . '}'
-              . '@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .app{background:' . kpi_ui_mix($base, '#0E1120', 0.16) . '}}'
-              . ':root[data-theme="dark"] .app{background:' . kpi_ui_mix($base, '#0E1120', 0.16) . '}';
+              . '@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .app{background:' . kpi_ui_mix($base, $darkBg, 0.16) . '}}'
+              . ':root[data-theme="dark"] .app{background:' . kpi_ui_mix($base, $darkBg, 0.16) . '}';
     } elseif ($mode === 'color') {
         // Warna sendiri. Di tampilan gelap warnanya dicampur gelap supaya tulisan tetap terbaca.
         $c    = kpi_ui_app_bg_color();
-        $dark = kpi_ui_mix($c, '#0E1120', 0.18);
+        $dark = kpi_ui_mix($c, $darkBg, 0.18);
         $css .= '.app{background:' . $c . '}'
               . '@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .app{background:' . $dark . '}}'
               . ':root[data-theme="dark"] .app{background:' . $dark . '}';
@@ -484,10 +599,11 @@ function kpi_ui_css(): string
                   . '.top h1{color:var(--top-fg)}.top .eyebrow,.top .period{color:var(--top-muted)}.top select.inline{color:var(--fg)}';
         }
     } elseif ($mode === 'image') {
-        $a = KPI_UI_VEILS[kpi_ui_veil()];
+        $a  = KPI_UI_VEILS[kpi_ui_veil()];
+        $dv = implode(',', kpi_ui_rgb($darkBg));
         $css .= ':root{--ui-veil:rgba(243,244,248,' . $a . ')}'
-              . '@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--ui-veil:rgba(14,17,32,' . $a . ')}}'
-              . ':root[data-theme="dark"]{--ui-veil:rgba(14,17,32,' . $a . ')}'
+              . '@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--ui-veil:rgba(' . $dv . ',' . $a . ')}}'
+              . ':root[data-theme="dark"]{--ui-veil:rgba(' . $dv . ',' . $a . ')}'
               . '.app{isolation:isolate}'
               . '.app::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;'
               . 'background:linear-gradient(var(--ui-veil),var(--ui-veil)),url("' . kpi_ui_image('app_bg') . '") center/cover no-repeat}';
@@ -515,6 +631,32 @@ function kpi_ui_preview_svg(string $base): string
          . '<rect x="86" y="65" width="52" height="10" rx="3.5" fill="' . $p['lg-btn'] . '"/>'
          . '<rect x="128" y="22" width="12" height="9" rx="4.5" fill="' . $p['accent-soft'] . '"/>'
          . '<circle cx="134" cy="26.5" r="2.5" fill="' . $p['accent'] . '"/>'
+         . '</svg>';
+    return 'data:image/svg+xml;base64,' . base64_encode($svg);
+}
+
+/** Contoh kecil tampilan gelap: menu di kiri, judul, dan kartu di atas warna latar $bg. */
+function kpi_ui_dark_svg(string $bg): string
+{
+    $v = kpi_ui_dark_vars($bg, kpi_ui_color());
+    $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 96">'
+         . '<rect width="160" height="96" fill="' . $v['bg'] . '"/>'
+         . '<rect width="40" height="96" fill="' . $v['surface'] . '"/><rect x="40" width="1" height="96" fill="' . $v['line'] . '"/>'
+         . '<rect x="7" y="10" width="26" height="5" rx="2.5" fill="' . $v['fg'] . '" opacity=".85"/>'
+         . '<rect x="6" y="24" width="28" height="8" rx="3" fill="' . $v['accent-soft'] . '"/><rect x="10" y="27" width="16" height="2.5" rx="1.25" fill="' . $v['accent'] . '"/>'
+         . '<rect x="10" y="39" width="18" height="2.5" rx="1.25" fill="' . $v['muted'] . '" opacity=".8"/>'
+         . '<rect x="10" y="49" width="14" height="2.5" rx="1.25" fill="' . $v['muted'] . '" opacity=".8"/>'
+         . '<rect x="52" y="9" width="40" height="5" rx="2.5" fill="' . $v['fg'] . '" opacity=".9"/>'
+         . '<rect x="52" y="22" width="96" height="30" rx="5" fill="' . $v['surface'] . '" stroke="' . $v['line'] . '"/>'
+         . '<rect x="60" y="30" width="34" height="4" rx="2" fill="' . $v['fg'] . '" opacity=".8"/>'
+         . '<rect x="60" y="39" width="56" height="3" rx="1.5" fill="' . $v['muted'] . '" opacity=".7"/>'
+         . '<rect x="124" y="30" width="16" height="8" rx="3" fill="' . $v['accent'] . '"/>'
+         . '<rect x="52" y="58" width="46" height="28" rx="5" fill="' . $v['surface'] . '" stroke="' . $v['line'] . '"/>'
+         . '<rect x="102" y="58" width="46" height="28" rx="5" fill="' . $v['surface'] . '" stroke="' . $v['line'] . '"/>'
+         . '<rect x="60" y="66" width="22" height="4" rx="2" fill="' . $v['fg'] . '" opacity=".8"/>'
+         . '<rect x="110" y="66" width="22" height="4" rx="2" fill="' . $v['fg'] . '" opacity=".8"/>'
+         . '<rect x="60" y="75" width="30" height="4" rx="2" fill="' . $v['r1s'] . '"/>'
+         . '<rect x="110" y="75" width="30" height="4" rx="2" fill="' . $v['r3s'] . '"/>'
          . '</svg>';
     return 'data:image/svg+xml;base64,' . base64_encode($svg);
 }

@@ -78,6 +78,7 @@ header('Referrer-Policy: same-origin');
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Sora:wght@600;700&display=swap">
+<script>(function(){try{var m=localStorage.getItem('kpi-app-theme');if(m==='light'||m==='dark')document.documentElement.setAttribute('data-theme',m)}catch(e){}})();</script>
 <link rel="stylesheet" href="assets/app.css?v=<?= htmlspecialchars($ver, ENT_QUOTES) ?>">
 <?php if ($uiCss !== ''): ?><style id="ui-theme"><?= $uiCss ?></style>
 <?php endif; ?>

@@ -237,6 +237,16 @@ window.KPI_I18N = {
     [`Laporan Kinerja`, `Performance Report`, `绩效报表`, `業績レポート`, `تقرير الأداء`, `Rapport de performance`, `Leistungsbericht`, `Informe de rendimiento`],
 
     /* Pengaturan */
+    [`Tampilan`, `Appearance`, `外观`, `表示`, `المظهر`, `Apparence`, `Darstellung`, `Apariencia`],
+    [`Pilih tampilan terang atau gelap. Pilihan ini hanya berlaku di browser ini.`, `Choose a light or dark look. This choice applies to this browser only.`, `选择浅色或深色外观。此选项仅对当前浏览器有效。`, `明るい表示か暗い表示を選べます。この設定はこのブラウザーにだけ適用されます。`, `اختر المظهر الفاتح أو الداكن. ينطبق هذا الاختيار على هذا المتصفح فقط.`, `Choisissez un affichage clair ou sombre. Ce choix s'applique à ce navigateur uniquement.`, `Wählen Sie eine helle oder dunkle Darstellung. Diese Auswahl gilt nur für diesen Browser.`, `Elija un aspecto claro u oscuro. Esta opción solo se aplica a este navegador.`],
+    [`Mode tampilan`, `Display mode`, `显示模式`, `表示モード`, `وضع العرض`, `Mode d'affichage`, `Anzeigemodus`, `Modo de visualización`],
+    [`Ikuti perangkat`, `Match device`, `跟随设备`, `端末に合わせる`, `مطابقة الجهاز`, `Comme l'appareil`, `Wie Gerät`, `Igual que el dispositivo`],
+    [`Terang atau gelap mengikuti pengaturan komputer atau ponsel.`, `Light or dark follows your computer or phone settings.`, `浅色或深色跟随电脑或手机的设置。`, `パソコンやスマートフォンの設定に合わせて明るい表示か暗い表示になります。`, `يتبع الوضع الفاتح أو الداكن إعدادات الكمبيوتر أو الهاتف.`, `Clair ou sombre selon les réglages de l'ordinateur ou du téléphone.`, `Hell oder dunkel je nach Einstellung von Computer oder Telefon.`, `Claro u oscuro según la configuración del ordenador o del teléfono.`],
+    [`Terang`, `Light`, `浅色`, `ライト`, `فاتح`, `Clair`, `Hell`, `Claro`],
+    [`Latar terang.`, `Light background.`, `浅色背景。`, `明るい背景。`, `خلفية فاتحة.`, `Arrière-plan clair.`, `Heller Hintergrund.`, `Fondo claro.`],
+    [`Gelap`, `Dark`, `深色`, `ダーク`, `داكن`, `Sombre`, `Dunkel`, `Oscuro`],
+    [`Latar gelap, nyaman di ruangan redup.`, `Dark background, easier on the eyes in dim rooms.`, `深色背景，在光线较暗的房间里更舒适。`, `暗い背景。薄暗い部屋でも目が疲れにくくなります。`, `خلفية داكنة، مريحة في الغرف الخافتة.`, `Arrière-plan sombre, plus confortable dans une pièce peu éclairée.`, `Dunkler Hintergrund, angenehm in schwach beleuchteten Räumen.`, `Fondo oscuro, más cómodo en habitaciones con poca luz.`],
+    [`Tampilan diubah`, `Appearance changed`, `外观已更改`, `表示を変更しました`, `تم تغيير المظهر`, `Apparence modifiée`, `Darstellung geändert`, `Apariencia cambiada`],
     [`Ganti password`, `Change password`, `修改密码`, `パスワードを変更`, `تغيير كلمة المرور`, `Changer le mot de passe`, `Passwort ändern`, `Cambiar contraseña`],
     [`Username Anda: {0}.`, `Your username: {0}.`, `您的用户名：{0}。`, `あなたのユーザー名：{0}`, `اسم المستخدم الخاص بك: {0}.`, `Votre nom d'utilisateur : {0}.`, `Ihr Benutzername: {0}.`, `Su usuario: {0}.`],
     [`Username dan password dipakai untuk masuk ke aplikasi.`, `Your username and password are used to sign in to the app.`, `用户名和密码用于登录本应用。`, `ユーザー名とパスワードはアプリへのログインに使います。`, `يُستخدم اسم المستخدم وكلمة المرور لتسجيل الدخول إلى التطبيق.`, `Le nom d'utilisateur et le mot de passe servent à se connecter à l'application.`, `Benutzername und Passwort dienen zur Anmeldung in der App.`, `El usuario y la contraseña se usan para iniciar sesión en la aplicación.`],

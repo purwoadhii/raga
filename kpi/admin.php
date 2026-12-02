@@ -302,6 +302,36 @@ try {
                     adm_go('p=tampilan');
                     break;
                 }
+                case 'ui_dark_save': {
+                    $need('sysadmin');
+                    $dark = (string)($_POST['dark'] ?? '');
+                    $dc   = strtoupper(trim((string)($_POST['dark_color'] ?? '')));
+                    if ($dc !== '' && !preg_match('/^#[0-9A-F]{6}$/', $dc)) {
+                        throw new KpiApiError('Warna tidak valid.');
+                    }
+                    // Warna yang diubah tanpa memilih "Warna sendiri" tetap dianggap pilihan.
+                    if ($dc !== '' && $dc !== strtoupper((string)($_POST['dark_color_was'] ?? ''))) {
+                        $dark = 'custom';
+                    }
+                    if ($dark === 'custom' && $dc === '') {
+                        throw new KpiApiError('Warna tidak valid.');
+                    }
+                    if ($dark !== 'custom' && !isset(KPI_UI_DARKS[$dark])) {
+                        throw new KpiApiError('Pilih salah satu warna tampilan gelap.');
+                    }
+                    kpi_set_setting('ui_dark', $dark);
+                    $used = '';
+                    if ($dark === 'custom') {
+                        kpi_set_setting('ui_dark_color', $dc);
+                        $used = kpi_ui_dark_fit($dc);
+                    }
+                    kpi_admin_log($admin, 'tampilan_ubah', 'warna tampilan gelap: ' . ($dark === 'custom' ? $dc . ($used !== $dc ? ' (dipakai ' . $used . ')' : '') : $dark));
+                    adm_flash('ok', $used !== '' && $used !== $dc
+                        ? kpi_t('Warna tampilan gelap sudah disimpan. Warnanya dibuat lebih gelap ({0}) supaya tulisan tetap terbaca. Muat ulang aplikasi KPI untuk melihat hasilnya.', $used)
+                        : kpi_t('Warna tampilan gelap sudah disimpan. Muat ulang aplikasi KPI untuk melihat hasilnya.'));
+                    adm_go('p=tampilan#ui-dark');
+                    break;
+                }
                 case 'ui_upload': {
                     $need('sysadmin');
                     $slot = (string)($_POST['slot'] ?? '');
