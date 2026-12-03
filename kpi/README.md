@@ -129,6 +129,20 @@ Sebelum dipakai sungguhan, ganti semua password dan matikan tampilan akun contoh
 - **Dashboard per level**, **Pohon KPI**, **Struktur Organisasi**, dan **Laporan** skor bulanan yang bisa disalin ke Excel.
 - **8 bahasa tampilan**: Indonesia, Mandarin, Jepang, Arab, Inggris, Prancis, Jerman, dan Spanyol. Lihat [Bahasa](#bahasa).
 - **Periode bebas.** Lihat [Memilih periode](#memilih-periode).
+- **Laporan dengan empat tab.** Lihat [Laporan](#laporan).
+
+### Laporan
+
+Menu **Laporan** punya empat tab. Semua tab mengikuti periode, cakupan (Tim saya atau seluruh wilayah), dan filter level di kanan atas.
+
+| Tab | Isi |
+| --- | --- |
+| Skor anggota | Sebaran penilaian anggota dan tabel skor bulanan (seperti sebelumnya) |
+| Status KPI | Jumlah KPI per status capaian (≥100, 90–99, 75–89, <75, belum ada data; rata-rata periode) dan per status pengisian bulan terakhir periode (belum diisi, draf, menunggu persetujuan, dikembalikan, disetujui, otomatis). Klik angka untuk melihat daftar KPI-nya. Ada juga tabel jumlah per divisi atau unit |
+| Drilldown KPI | Tabel KPI teratas yang bisa dibuka satu per satu (atau **Buka semua**) sampai KPI staf, dengan target, realisasi, capaian, rata-rata periode, dan status. KPI yang belum dihubungkan ke KPI atasan dikumpulkan di bagian bawah |
+| KPI kosong | KPI yang realisasinya belum diisi: jumlah dan daftar bulan kosong, serta bulan terakhir diisi. Bisa memeriksa seluruh periode atau hanya bulan terakhir. Bulan yang belum berjalan dan KPI otomatis tidak dihitung |
+
+Setiap tabel punya tombol **Salin tabel** untuk ditempel ke Excel.
 
 ### Memilih periode
 

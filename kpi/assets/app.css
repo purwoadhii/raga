@@ -375,3 +375,55 @@ svg{direction:ltr}
   .mode-opt{flex-direction:row;align-items:center}
   .mode-prev{width:96px;flex:none}
 }
+
+/* Laporan: tab, jumlah status KPI, drilldown, KPI kosong */
+.rep-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.rep-tabs{display:flex;flex-wrap:wrap;gap:3px;padding:3px;background:var(--surface-2);border:1px solid var(--line);border-radius:11px}
+.rep-tabs button{border:0;border-radius:8px;background:transparent;color:var(--fg);padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.rep-tabs button:hover{background:var(--surface)}
+.rep-tabs button.on,.rep-tabs button.on:hover{background:var(--accent);color:var(--accent-fg)}
+.rep-tabs.sm button{padding:6px 10px;font-size:12px}
+.ks-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+.ks{--c:var(--line);display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:12px 14px;border:1px solid var(--line);border-inline-start:4px solid var(--c);border-radius:10px;background:var(--surface);color:var(--fg);text-align:start;font:inherit}
+button.ks{cursor:pointer}
+button.ks:hover{border-color:var(--accent);border-inline-start-color:var(--c)}
+button.ks[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);border-inline-start-color:var(--c)}
+.ks b{font-family:var(--f-head);font-size:24px;line-height:1.2}
+.ks span{font-size:12.5px;font-weight:600}
+.ks small{font-size:11.5px;color:var(--muted)}
+.ks.r1{--c:var(--r1)}.ks.r2{--c:var(--r2)}.ks.r3{--c:var(--r3)}.ks.r4{--c:var(--r4)}.ks.na{--c:var(--muted)}
+.ks.f-none{--c:var(--r4)}.ks.f-draft{--c:var(--muted)}.ks.f-submitted{--c:var(--gold)}.ks.f-rejected{--c:var(--r3)}.ks.f-approved{--c:var(--r1)}.ks.f-auto{--c:var(--accent)}
+.st.none{background:var(--r4s);color:var(--r4)}
+.linkbtn{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--fg);cursor:pointer;text-align:start}
+.linkbtn:hover{color:var(--accent);text-decoration:underline}
+td .sub{display:block;font-size:12px;color:var(--muted);font-weight:400}
+.ks-tbl th .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:5px;vertical-align:middle}
+.ks-tbl td.zero{color:var(--muted);opacity:.6}
+.ks-tbl td.warn{color:var(--r4);font-weight:700}
+.ks-tbl .sep{border-inline-start:2px solid var(--line)}
+.ks-tbl tfoot td,table tfoot td{font-weight:700}
+.dd td.h{text-align:center;font-weight:600;font-size:12px;padding:8px 6px;min-width:64px}
+.dd th.avg,.dd td.avg{border-inline-start:2px solid var(--line)}
+.dd-cell{display:flex;align-items:flex-start;gap:6px}
+.dd-cell b{display:block;font-weight:600;font-size:13.5px}
+.dd-cell .sub{display:block;font-size:11.5px;color:var(--muted)}
+.dd-tog{flex:none;width:26px;height:26px;display:grid;place-items:center;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--fg);cursor:pointer;padding:0}
+.dd-tog:hover{border-color:var(--accent);color:var(--accent)}
+.dd-tog svg{width:16px;height:16px;transition:transform .15s}
+.dd-tog[aria-expanded="true"] svg{transform:rotate(90deg)}
+[dir="rtl"] .dd-tog svg{transform:scaleX(-1)}
+[dir="rtl"] .dd-tog[aria-expanded="true"] svg{transform:rotate(90deg)}
+.dd-sp{flex:none;width:26px}
+.dd-row[data-depth="0"] td:not(.h){background:color-mix(in srgb,var(--surface-2) 55%,transparent)}
+.dd td.dd-name{min-width:280px}
+.mchips{display:flex;flex-wrap:wrap;gap:4px}
+.mchips span{font-size:11px;font-weight:600;padding:2px 7px;border-radius:6px;background:var(--r4s);color:var(--r4);white-space:nowrap}
+.empty.ok{color:var(--r1);display:flex;align-items:center;justify-content:center;gap:8px}
+.empty.ok svg{width:18px;height:18px}
+@media (max-width:700px){
+  .rep-bar{flex-direction:column;align-items:stretch}
+  .rep-tabs button{flex:1 1 auto}
+  .ks-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.dd-group td{background:var(--surface-2);padding:10px 12px;border-top:2px solid var(--line)}
+.dd-group td .sub{margin-top:2px}
