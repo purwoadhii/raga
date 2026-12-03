@@ -32,7 +32,8 @@ const IC={
  cal:'<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
  down:'<path d="M6 9l6 6 6-6"/>',
  prev:'<path d="M15 6l-6 6 6 6"/>',
- next:'<path d="M9 6l6 6-6 6"/>'
+ next:'<path d="M9 6l6 6-6 6"/>',
+ check:'<path d="M5 12.5l4.5 4.5L19 7"/>'
 };
 const ico=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[n]}</svg>`;
 
@@ -62,7 +63,7 @@ if(!UI.loginLogo){UI.loginLogo=UI.logo;UI.loginLogoOwn=UI.logoOwn}
 const logoImg=(cls,size,alt,login)=>`<img class="${cls}${(login?UI.loginLogoOwn:UI.logoOwn)?' own':''}" src="${esc(login?UI.loginLogo:UI.logo)}" alt="${alt}"${size?` width="${size}" height="${size}"`:''}>`;
 let P={page:'home',from:null,to:null,py:null,view:null,lang:'id',rlv:'all',wide:'all'};
 function loadPref(){try{const p=JSON.parse(store.get(PREF)||'null');if(p){delete p.lang;delete p.month;Object.assign(P,p)}}catch(e){}}
-function savePref(){store.set(PREF,JSON.stringify({page:P.page,from:P.from,to:P.to,py:P.py,view:P.view,rlv:P.rlv,wide:P.wide}))}
+function savePref(){store.set(PREF,JSON.stringify({page:P.page,from:P.from,to:P.to,py:P.py,view:P.view,rlv:P.rlv,wide:P.wide,rtab:P.rtab,bmode:P.bmode}))}
 
 /* ===== Bahasa =====
  * Teks di program ini ditulis dalam bahasa Indonesia dan sekaligus menjadi kunci terjemahan.
@@ -459,21 +460,123 @@ function pageApprove(){
 
 /* ===== Halaman: Laporan ===== */
 function reportPeople(u){return wideOn(u)?wideList(u):[u,...descendants(u.id)]}
+/* Laporan punya empat tab. Semuanya memakai anggota yang sama (cakupan dan filter level). */
+const RTABS=[['score',N_('Skor anggota')],['status',N_('Status KPI')],['drill',N_('Drilldown KPI')],['blank',N_('KPI kosong')]];
+/** Rata-rata capaian satu KPI selama periode (bulan tanpa data tidak dihitung). */
+function achPer(k){const a=[];for(let i=P.from;i<=P.to;i++){const x=ach(k,i);if(x!=null)a.push(x)}return a.length?a.reduce((x,y)=>x+y,0)/a.length:null}
+/** Status pengisian KPI di bulan m: auto (otomatis dari KPI turunan), none (belum diisi), draft, submitted, approved, rejected. */
+function fillSt(k,m){if(k.rollup!=='manual')return 'auto';const e=entry(k.id,m);return !e||e.v===''||e.v==null?'none':(e.status||'draft')}
+const FILL=[['none',N_('Belum diisi')],['draft',N_('Draf')],['submitted',N_('Menunggu persetujuan')],['rejected',N_('Dikembalikan')],['approved',N_('Disetujui')],['auto',N_('Otomatis')]];
+const RATE=[['r1',N_('Melampaui (≥100)')],['r2',N_('Memenuhi (90–99)')],['r3',N_('Perlu perhatian (75–89)')],['r4',N_('Di bawah target (<75)')],['na',N_('Belum ada data')]];
+const fillPill=f=>`<span class="st ${f==='none'?'none':f}">${tx((FILL.find(x=>x[0]===f)||[0,f])[1])}</span>`;
+const pctCell=(a,cls='')=>`<td class="h num ${rating(a).key} ${cls}" data-x="${a==null?'':a.toFixed(1).replace('.',DEC())}">${a==null?'·':fmt(a,0)+'%'}</td>`;
+const ownerCell=o=>`<td data-x="${esc(o.name)}"><button type="button" class="linkbtn" data-act="person" data-id="${o.id}">${esc(o.name)}</button><span class="sub">${esc(o.dept||'')}</span></td>`;
+const copyBtn=(t,label)=>`<button class="btn" data-act="copy-tbl" data-t="${t}">${ico('copy')} ${label||tx('Salin tabel')}</button>`;
+function repKpis(list){return list.flatMap(p=>kpisOf(p.id).map(k=>({k,p})))}
+/* Tab yang sedang dibuka di Drilldown KPI (id KPI yang terbuka). null = bawaan: KPI teratas terbuka satu tingkat. */
+let DD=null;
+
 function pageReport(){
-  const u=me(),lv=P.rlv||'all',all=reportPeople(u),PM=perMonths(),multi=yOf(P.from)!==yOf(P.to);
+  const u=me(),lv=P.rlv||'all',all=reportPeople(u);
   const list=all.filter(p=>lv==='all'||p.level===lv);
+  const levels=['all',...['ceo','div','unit','staff'].filter(l=>all.some(p=>p.level===l))];
+  const tab=RTABS.some(t=>t[0]===P.rtab)?P.rtab:'score';
+  const bar=`<div class="rep-bar"><div class="rep-tabs" role="group" aria-label="${tx('Jenis laporan')}">${RTABS.map(([k,l])=>`<button type="button" data-act="rtab" data-v="${k}" aria-pressed="${k===tab}" class="${k===tab?'on':''}">${tx(l)}</button>`).join('')}</div>
+    <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">${wideSel(u)}<select class="inline" id="rlv" aria-label="${tx('Filter level')}">${levels.map(l=>`<option value="${l}" ${l===lv?'selected':''}>${l==='all'?tx('Semua level'):lvlName(l)}</option>`).join('')}</select></div></div>`;
+  const body={score:repScore,status:repStatus,drill:repDrill,blank:repBlank}[tab](list,all);
+  return {eyebrow:wideOn(u)?esc(S.company):tx('Analisis'),title:tx('Laporan Kinerja'),html:bar+body};
+}
+
+/* Tab 1: skor anggota (sebaran penilaian dan skor bulanan). */
+function repScore(list){
+  const PM=perMonths(),multi=yOf(P.from)!==yOf(P.to);
   const cnt={r1:0,r2:0,r3:0,r4:0,na:0};list.forEach(p=>cnt[rating(avgPer(p.id)).key]++);
   const n=list.length||1;
-  const levels=['all',...['ceo','div','unit','staff'].filter(l=>all.some(p=>p.level===l))];
-  const html=`<div class="card"><div class="card-h"><div><h2>${tx('Sebaran penilaian')} · ${perLabel()}</h2><p>${tx('{0} orang',list.length)}${P.from!==P.to?' · '+tx('berdasarkan rata-rata skor periode ini'):''}</p></div>
-    <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">${wideSel(u)}<select class="inline" id="rlv" aria-label="${tx('Filter level')}">${levels.map(l=>`<option value="${l}" ${l===lv?'selected':''}>${l==='all'?tx('Semua level'):lvlName(l)}</option>`).join('')}</select></div></div>
+  return `<div class="card"><div class="card-h"><div><h2>${tx('Sebaran penilaian')} · ${perLabel()}</h2><p>${tx('{0} orang',list.length)}${P.from!==P.to?' · '+tx('berdasarkan rata-rata skor periode ini'):''}</p></div></div>
     <div class="stack">${['r1','r2','r3','r4','na'].map(k=>cnt[k]?`<i class="fill-${k}" style="width:${cnt[k]/n*100}%" title="${rating({r1:110,r2:95,r3:80,r4:50,na:null}[k]).label}: ${cnt[k]}"></i>`:'').join('')}</div>
-    <div class="legend">${[['r1',tx('Melampaui (≥100)')],['r2',tx('Memenuhi (90–99)')],['r3',tx('Perlu perhatian (75–89)')],['r4',tx('Di bawah target (<75)')],['na',tx('Belum ada data')]].map(([k,l])=>`<span><i class="fill-${k}"></i>${l}: <b>${cnt[k]}</b></span>`).join('')}</div></div>
+    <div class="legend">${RATE.map(([k,l])=>`<span><i class="fill-${k}"></i>${tx(l)}: <b>${cnt[k]}</b></span>`).join('')}</div></div>
   <div class="card"><div class="card-h"><div><h2>${tx('Skor bulanan {0}',perYears())}</h2><p>${tx('Klik nama untuk detail. Tombol salin menyalin tabel agar bisa ditempel ke Excel.')}</p></div><button class="btn" data-act="copy-report">${ico('copy')} ${tx('Salin tabel')}</button></div>
   <div class="tbl-wrap"><table class="heat"><thead><tr><th>${tx('Nama')}</th>${PM.map(a=>`<th class="c">${monS(a)}${multi?`<small>${yOf(a)}</small>`:''}</th>`).join('')}<th class="c avg">${tx('Rata-rata {0}',perLabel())}</th></tr></thead><tbody>
   ${list.map(p=>`<tr class="clickrow" data-act="person" data-id="${p.id}"><td><div class="pname">${av(p)}<div><b>${esc(p.name)}</b><span>${esc(p.dept)}</span></div></div></td>${PM.map(a=>{const s=score(p.id,a);return `<td class="h num ${rating(s).key}">${s==null?'·':fmt(s,0)}</td>`}).join('')}<td class="h num avg ${rating(avgPer(p.id)).key}"><b>${fs(avgPer(p.id))}</b></td></tr>`).join('')}
   </tbody></table></div></div>`;
-  return {eyebrow:wideOn(u)?esc(S.company):tx('Analisis'),title:tx('Laporan Kinerja'),html};
+}
+
+/* Tab 2: jumlah KPI per status capaian (rata-rata periode) dan per status pengisian (bulan terakhir periode). */
+function repStatus(list){
+  const m=P.to,items=repKpis(list);
+  const ca={r1:0,r2:0,r3:0,r4:0,na:0},cf={none:0,draft:0,submitted:0,rejected:0,approved:0,auto:0};
+  items.forEach(x=>{x.a=achPer(x.k);x.r=rating(x.a).key;ca[x.r]++;x.f=fillSt(x.k,m);cf[x.f]++});
+  const n=items.length,pc=v=>n?fmt(v/n*100,0)+'%':'–';
+  const f=/^[af]:[a-z0-9]+$/.test(P.ksf||'')?P.ksf:'';
+  const tile=(key,cls,label,v)=>`<button type="button" class="ks ${cls}" data-act="ksf" data-v="${key}" aria-pressed="${f===key}"><b class="num">${fmt(v)}</b><span>${label}</span><small>${pc(v)}</small></button>`;
+  const single=P.from===P.to;
+  let html=`<div class="card" id="ks-rate"><div class="card-h"><div><h2>${tx('Status capaian KPI')} · ${perLabel()}</h2><p>${tx('{0} KPI',n)} · ${single?tx('capaian bulan ini'):tx('berdasarkan rata-rata capaian periode ini')} · ${tx('Klik angka untuk melihat daftar KPI-nya.')}</p></div></div>
+    <div class="stack">${['r1','r2','r3','r4','na'].map(k=>ca[k]?`<i class="fill-${k}" style="width:${ca[k]/(n||1)*100}%"></i>`:'').join('')}</div>
+    <div class="ks-grid">${RATE.map(([k,l])=>tile('a:'+k,k,tx(l),ca[k])).join('')}</div></div>
+  <div class="card" id="ks-fill"><div class="card-h"><div><h2>${tx('Status pengisian')} · ${monY(m)}</h2><p>${tx('Realisasi bulan terakhir periode. KPI otomatis dihitung dari KPI turunannya, jadi tidak perlu diisi.')}</p></div></div>
+    <div class="ks-grid">${FILL.map(([k,l])=>tile('f:'+k,'f-'+k,tx(l),cf[k])).join('')}</div></div>`;
+  if(f){
+    const [kind,val]=f.split(':'),sel=items.filter(x=>kind==='a'?x.r===val:x.f===val);
+    const label=tx(((kind==='a'?RATE:FILL).find(x=>x[0]===val)||[0,val])[1]);
+    html+=`<div class="card" id="ks-list"><div class="card-h"><div><h2>${tx('Daftar KPI')} · ${label}</h2><p>${tx('{0} KPI',sel.length)}</p></div><div class="row" style="gap:8px">${sel.length?copyBtn('#tb-ks'):''}<button class="btn" data-act="ksf" data-v="">${tx('Tutup daftar')}</button></div></div>
+    ${sel.length?`<div class="tbl-wrap"><table id="tb-ks"><thead><tr><th>KPI</th><th>${tx('Pemilik')}</th><th class="r">${tx('Target / bln')}</th><th class="r">${tx('Realisasi {0}',monS(m))}</th><th class="c">${tx('Rata-rata capaian')}</th><th>${tx('Status {0}',monS(m))}</th></tr></thead><tbody>
+    ${sel.map(({k,p,a,f})=>{const d=decOf(k);return `<tr><td class="kname"><b>${esc(k.name)}</b></td>${ownerCell(p)}<td class="r" data-x="${k.target}"><b class="num">${fmt(k.target,d)}</b> <span class="muted small">${esc(k.unit)}</span></td><td class="r num">${fmt(actual(k,m),d)}</td>${pctCell(a)}<td>${fillPill(f)}</td></tr>`}).join('')}
+    </tbody></table></div>`:`<div class="empty">${tx('Tidak ada KPI dengan status ini.')}</div>`}</div>`;
+  }
+  // Jumlah per unit
+  const groups=new Map();items.forEach(x=>{const g=x.p.dept||x.p.name;if(!groups.has(g))groups.set(g,[]);groups.get(g).push(x)});
+  html+=`<div class="card"><div class="card-h"><div><h2>${tx('Jumlah per unit')}</h2><p>${tx('Jumlah KPI tiap divisi atau unit menurut status capaian ({0}) dan status pengisian ({1}).',perLabel(),monY(m))}</p></div>${groups.size?copyBtn('#tb-unit'):''}</div>
+  ${groups.size?`<div class="tbl-wrap"><table id="tb-unit" class="ks-tbl"><thead><tr><th>${tx('Unit')}</th><th class="c">KPI</th>${RATE.map(([k])=>`<th class="c"><i class="dot fill-${k}"></i>${{r1:'≥100',r2:'90–99',r3:'75–89',r4:'<75',na:tx('Tanpa data')}[k]}</th>`).join('')}<th class="c sep">${tx('Belum diisi')}</th><th class="c">${tx('Menunggu')}</th><th class="c">${tx('Disetujui')}</th></tr></thead><tbody>
+  ${[...groups].map(([g,xs])=>{const c=k=>xs.filter(x=>x.r===k).length,cf2=k=>xs.filter(x=>x.f===k).length,z=v=>`<td class="c num${v?'':' zero'}">${v}</td>`;
+    return `<tr><td><b>${esc(g)}</b></td><td class="c num">${xs.length}</td>${['r1','r2','r3','r4','na'].map(k=>z(c(k))).join('')}<td class="c num sep${cf2('none')?' warn':' zero'}">${cf2('none')}</td>${z(cf2('submitted'))}${z(cf2('approved'))}</tr>`}).join('')}
+  </tbody><tfoot><tr><td>${tx('Total')}</td><td class="c num">${n}</td>${['r1','r2','r3','r4','na'].map(k=>`<td class="c num">${ca[k]}</td>`).join('')}<td class="c num sep">${cf.none}</td><td class="c num">${cf.submitted}</td><td class="c num">${cf.approved}</td></tr></tfoot></table></div>`:`<div class="empty">${tx('Belum ada KPI.')}</div>`}</div>`;
+  return html;
+}
+
+/* Tab 3: drilldown KPI, dari KPI teratas sampai KPI turunan paling bawah. */
+function repDrill(list,all){
+  const m=P.to,one=P.from===P.to,inSet=new Set(all.map(p=>p.id)),lvSet=new Set(list.map(p=>p.id));
+  const kidsOf=k=>childKpis(k.id).filter(c=>inSet.has(c.ownerId));
+  const isRoot=k=>{const pk=k.parentId&&kpiById(k.parentId);return !(pk&&lvSet.has(pk.ownerId))};
+  // KPI tanpa KPI atasan padahal pemiliknya punya atasan: ditaruh di bagian terpisah di bawah.
+  const loose=k=>!k.parentId&&!!(userById(k.ownerId)||{}).parentId;
+  const roots0=list.flatMap(p=>kpisOf(p.id)).filter(isRoot),roots=[...roots0.filter(k=>!loose(k)),...roots0.filter(loose)];
+  if(DD===null)DD=new Set(roots.filter(k=>kidsOf(k).length).map(k=>k.id));
+  const rows=[],seen=new Set();
+  const walk=(k,d)=>{if(seen.has(k.id))return;seen.add(k.id);const kids=kidsOf(k),open=kids.length&&DD.has(k.id),o=userById(k.ownerId)||{name:'',dept:''},a=ach(k,m),ap=achPer(k),dc=decOf(k);
+    rows.push(`<tr class="dd-row" data-depth="${d}"><td class="dd-name" data-x="${'· '.repeat(d)}${esc(k.name)}"><div class="dd-cell" style="padding-inline-start:${d*22}px">${kids.length?`<button type="button" class="dd-tog" id="dd-${k.id}" data-act="dd" data-id="${k.id}" aria-expanded="${open?'true':'false'}" aria-label="${esc((open?tx('Tutup KPI turunan {0}',k.name):tx('Buka KPI turunan {0}',k.name)))}">${ico('caret')}</button>`:'<span class="dd-sp"></span>'}
+      <div><b>${esc(k.name)}</b><span class="sub">${kids.length?tx('{0} KPI turunan',kids.length):tx('KPI paling bawah')}${k.rollup!=='manual'?' · '+(k.rollup==='sum'?tx('jumlah otomatis'):tx('rata-rata otomatis')):''}</span></div></div></td>
+      ${ownerCell(o)}<td class="r" data-x="${k.target}"><b class="num">${fmt(k.target,dc)}</b> <span class="muted small">${esc(k.unit)}</span></td><td class="r num">${fmt(actual(k,m),dc)}</td>${pctCell(a)}${one?'':pctCell(ap,'avg')}<td>${fillPill(fillSt(k,m))}</td></tr>`);
+    if(open)kids.forEach(c=>walk(c,d+1))};
+  let looseHead=false;
+  roots.forEach(k=>{if(loose(k)&&!looseHead){looseHead=true;const nl=roots.filter(loose).length;
+    rows.push(`<tr class="dd-group"><td colspan="${one?6:7}" data-x="${esc(tx('KPI yang belum terhubung ke KPI atasan'))}"><b>${tx('KPI yang belum terhubung ke KPI atasan')}</b> <span class="muted">· ${tx('{0} KPI',nl)}</span><span class="sub">${tx('Hubungkan lewat Ubah KPI, kolom "{0}", supaya ikut tampil di bawah KPI atasannya.',tx('Diturunkan dari KPI atasan'))}</span></td></tr>`)}
+    walk(k,0)});
+  const anyKids=roots.some(k=>kidsOf(k).length);
+  return `<div class="card"><div class="card-h"><div><h2>${tx('Drilldown KPI')} · ${perLabel()}</h2><p>${tx('Mulai dari KPI teratas. Klik tanda panah untuk membuka KPI turunannya sampai ke staf.')} ${one?'':tx('Realisasi dan capaian memakai {0}; rata-rata memakai seluruh periode.',monY(m))}</p></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap">${anyKids?`<button class="btn" data-act="dd-all" data-v="1">${tx('Buka semua')}</button><button class="btn" data-act="dd-all" data-v="0">${tx('Tutup semua')}</button>`:''}${roots.length?copyBtn('#tb-dd'):''}</div></div>
+  ${roots.length?`<div class="tbl-wrap"><table id="tb-dd" class="dd"><thead><tr><th>KPI</th><th>${tx('Pemilik')}</th><th class="r">${tx('Target / bln')}</th><th class="r">${tx('Realisasi {0}',monS(m))}</th><th class="c">${tx('Capaian {0}',monS(m))}</th>${one?'':`<th class="c avg">${tx('Rata-rata {0}',perLabel())}</th>`}<th>${tx('Status {0}',monS(m))}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`:`<div class="empty">${tx('Belum ada KPI.')}</div>`}</div>`;
+}
+
+/* Tab 4: KPI yang belum diisi (bulan sesudah bulan berjalan tidak dihitung). */
+function repBlank(list){
+  const n=new Date(),cur=YM(n.getFullYear(),n.getMonth()),only=P.bmode==='end';
+  const months=only?(P.to<=cur?[P.to]:[]):perMonths().filter(a=>a<=cur);
+  const items=repKpis(list).filter(x=>x.k.rollup==='manual');
+  const lastFilled=k=>{const a=S.actuals[k.id]||{};let best=null;Object.keys(a).forEach(key=>{const i=+key,e=a[key];if(i<=P.to&&e&&e.v!==''&&e.v!=null&&(best==null||i>best))best=i});return best};
+  const blank=items.map(x=>Object.assign(x,{empty:months.filter(a=>fillSt(x.k,a)==='none')})).filter(x=>x.empty.length).sort((a,b)=>b.empty.length-a.empty.length);
+  const people=new Set(blank.map(x=>x.p.id)).size,endBlank=P.to<=cur?items.filter(x=>fillSt(x.k,P.to)==='none').length:0;
+  const multi=yOf(P.from)!==yOf(P.to),ml=a=>monS(a)+(multi?' '+yOf(a):'');
+  const sw=`<div class="rep-tabs sm" role="group" aria-label="${tx('Bulan yang diperiksa')}"><button type="button" data-act="bmode" data-v="all" aria-pressed="${!only}" class="${only?'':'on'}">${tx('Seluruh periode')}</button><button type="button" data-act="bmode" data-v="end" aria-pressed="${only}" class="${only?'on':''}">${tx('Hanya {0}',monY(P.to))}</button></div>`;
+  const head=`<div class="card"><div class="card-h"><div><h2>${tx('KPI kosong')} · ${only?monY(P.to):perLabel()}</h2><p>${tx('KPI yang realisasinya belum diisi. Bulan yang belum berjalan tidak dihitung, dan KPI otomatis tidak termasuk.')}</p></div>${sw}</div>
+    <div class="ks-grid"><div class="ks static f-none"><b class="num">${fmt(blank.length)}</b><span>${tx('KPI kosong')}</span><small>${tx('dari {0} KPI yang diisi manual',items.length)}</small></div>
+    <div class="ks static f-submitted"><b class="num">${fmt(people)}</b><span>${tx('Anggota dengan KPI kosong')}</span><small>${tx('dari {0} orang',list.length)}</small></div>
+    <div class="ks static f-draft"><b class="num">${fmt(endBlank)}</b><span>${tx('Kosong di {0}',monY(P.to))}</span><small>${tx('bulan terakhir periode')}</small></div></div></div>`;
+  if(!months.length)return head+`<div class="card"><div class="empty">${tx('Periode ini belum berjalan, jadi belum ada KPI yang perlu diisi.')}</div></div>`;
+  return head+`<div class="card"><div class="card-h"><div><h2>${tx('Daftar KPI kosong')}</h2><p>${tx('{0} KPI',blank.length)} · ${tx('Diurutkan dari yang paling banyak bulan kosongnya. Klik nama untuk membuka KPI anggota.')}</p></div>${blank.length?copyBtn('#tb-blank'):''}</div>
+  ${blank.length?`<div class="tbl-wrap"><table id="tb-blank"><thead><tr><th>KPI</th><th>${tx('Pemilik')}</th><th class="c">${tx('Bulan kosong')}</th><th>${tx('Rincian bulan')}</th><th>${tx('Terakhir diisi')}</th></tr></thead><tbody>
+  ${blank.map(({k,p,empty})=>{const lf=lastFilled(k);return `<tr><td class="kname"><b>${esc(k.name)}</b></td>${ownerCell(p)}<td class="c num" data-x="${empty.length}"><b>${empty.length}</b><span class="muted small"> / ${months.length}</span></td><td data-x="${empty.map(ml).join(', ')}"><div class="mchips">${empty.slice(0,12).map(a=>`<span>${ml(a)}</span>`).join('')}${empty.length>12?`<span>+${empty.length-12}</span>`:''}</div></td><td>${lf==null?`<span class="muted">${tx('Belum pernah')}</span>`:monY(lf)}</td></tr>`}).join('')}
+  </tbody></table></div>`:`<div class="empty ok">${ico('check')} ${tx('Semua KPI sudah diisi untuk bulan yang diperiksa.')}</div>`}</div>`;
 }
 
 /* ===== Halaman: Pengaturan ===== */
@@ -656,12 +759,20 @@ const A={
   'set-save'(){const d={company:$('#set-co').value.trim(),cap:$('#set-cap').value,year:$('#set-year').value};
     if($('#set-demo'))d.demoMode=$('#set-demo').checked;
     run(async()=>{await api('settings_save',d);render();toast(tx('Pengaturan disimpan'))})},
+  rtab(el){P.rtab=el.dataset.v;savePref();render()},
+  ksf(el){P.ksf=el.dataset.v||'';render();const t=P.ksf?$('#ks-list'):null;if(t)t.scrollIntoView({block:'start',behavior:'smooth'});else{const b=$(`.ks[data-v="${el.dataset.v}"]`);if(b)b.focus()}},
+  dd(el){const id=el.dataset.id;if(DD.has(id))DD.delete(id);else DD.add(id);render();const b=$('#dd-'+id);if(b)b.focus()},
+  'dd-all'(el){DD=el.dataset.v==='1'?new Set(S.kpis.filter(k=>childKpis(k.id).length).map(k=>k.id)):new Set();render()},
+  bmode(el){P.bmode=el.dataset.v==='end'?'end':'all';savePref();render();const b=$(`[data-act=bmode][data-v="${P.bmode}"]`);if(b)b.focus()},
+  'copy-tbl'(el){const t=$(el.dataset.t);if(!t)return;
+    const rows=[...t.querySelectorAll('tr')].map(tr=>[...tr.children].map(c=>(c.dataset.x!=null?c.dataset.x:c.tagName==='TH'?c.textContent:c.innerText).replace(/\s+/g,' ').trim()).join('\t')).join('\n');
+    navigator.clipboard?.writeText(rows).then(()=>toast(tx('Tabel disalin. Tempel di Excel dengan Ctrl+V')),()=>toast(tx('Browser menolak menyalin. Coba lagi.')))},
   'copy-report'(){const u=me(),list=reportPeople(u).filter(p=>(P.rlv||'all')==='all'||p.level===P.rlv),PM=perMonths(),num=v=>v==null?'':v.toFixed(1).replace('.',DEC());
     const rows=[[tx('Nama'),tx('Jabatan'),tx('Unit'),...PM.map(a=>monS(a)+' '+yOf(a)),tx('Rata-rata {0}',perLabel())].join('\t'),...list.map(p=>[p.name,p.title,p.dept,...PM.map(a=>num(score(p.id,a))),num(avgPer(p.id))].join('\t'))].join('\n');
     navigator.clipboard?.writeText(rows).then(()=>toast(tx('Tabel disalin. Tempel di Excel dengan Ctrl+V')),()=>toast(tx('Browser menolak menyalin. Coba lagi.')))},
 };
 document.addEventListener('click',e=>{if(PP&&!e.target.closest('.period'))ppClose();const el=e.target.closest('[data-act]');if(!el)return;const f=A[el.dataset.act];if(f)f(el,e)});
-document.addEventListener('change',e=>{if(e.target.matches('[data-lang-sel]')){setLang(e.target.value);return}if(e.target.name==='ui-mode'){THEME=e.target.value;if(THEME==='auto')store.del(THEME_KEY);else store.set(THEME_KEY,THEME);applyTheme();toast(tx('Tampilan diubah'));return}if(e.target.matches('[data-pp-year]')){PP['y'+e.target.dataset.ppYear]=+e.target.value;ppDraw()}if(e.target.id==='rlv'){P.rlv=e.target.value;render()}if(e.target.id==='wide'){P.wide=e.target.value;render()}});
+document.addEventListener('change',e=>{if(e.target.matches('[data-lang-sel]')){setLang(e.target.value);return}if(e.target.name==='ui-mode'){THEME=e.target.value;if(THEME==='auto')store.del(THEME_KEY);else store.set(THEME_KEY,THEME);applyTheme();toast(tx('Tampilan diubah'));return}if(e.target.matches('[data-pp-year]')){PP['y'+e.target.dataset.ppYear]=+e.target.value;ppDraw()}if(e.target.id==='rlv'){P.rlv=e.target.value;DD=null;render()}if(e.target.id==='wide'){P.wide=e.target.value;DD=null;render()}});
 document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='lg-form')A.login()});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(PP){ppClose();$('#pp-btn')?.focus();return}closeModal()});
 document.addEventListener('input',e=>{if(e.target.id==='team-q'){const q=e.target.value.toLowerCase();$$('#team-body tr').forEach(tr=>tr.hidden=q&&!tr.dataset.q.includes(q))}});
