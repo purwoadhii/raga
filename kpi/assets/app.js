@@ -63,7 +63,7 @@ if(!UI.loginLogo){UI.loginLogo=UI.logo;UI.loginLogoOwn=UI.logoOwn}
 const logoImg=(cls,size,alt,login)=>`<img class="${cls}${(login?UI.loginLogoOwn:UI.logoOwn)?' own':''}" src="${esc(login?UI.loginLogo:UI.logo)}" alt="${alt}"${size?` width="${size}" height="${size}"`:''}>`;
 let P={page:'home',from:null,to:null,py:null,view:null,lang:'id',rlv:'all',wide:'all'};
 function loadPref(){try{const p=JSON.parse(store.get(PREF)||'null');if(p){delete p.lang;delete p.month;Object.assign(P,p)}}catch(e){}}
-function savePref(){store.set(PREF,JSON.stringify({page:P.page,from:P.from,to:P.to,py:P.py,view:P.view,rlv:P.rlv,wide:P.wide,rtab:P.rtab,bmode:P.bmode}))}
+function savePref(){store.set(PREF,JSON.stringify({page:P.page,from:P.from,to:P.to,py:P.py,view:P.view,rlv:P.rlv,wide:P.wide,rtab:P.rtab,bmode:P.bmode,rorg:P.rorg}))}
 
 /* ===== Bahasa =====
  * Teks di program ini ditulis dalam bahasa Indonesia dan sekaligus menjadi kunci terjemahan.
@@ -476,13 +476,30 @@ function repKpis(list){return list.flatMap(p=>kpisOf(p.id).map(k=>({k,p})))}
 /* Tab yang sedang dibuka di Drilldown KPI (id KPI yang terbuka). null = bawaan: KPI teratas terbuka satu tingkat. */
 let DD=null;
 
-function pageReport(){
-  const u=me(),lv=P.rlv||'all',all=reportPeople(u);
-  const list=all.filter(p=>lv==='all'||p.level===lv);
+/** Kepala terdekat dengan level lv (dirinya sendiri atau atasannya), atau null. */
+function headAt(p,lv){let x=p;const seen=new Set();while(x&&!seen.has(x.id)){seen.add(x.id);if(x.level===lv)return x;x=x.parentId?userById(x.parentId):null}return null}
+/** Divisi/unit tempat seseorang: kepala unitnya, atau kepala divisinya bila tidak ber-unit. */
+const orgOf=p=>p.level==='div'?p:(headAt(p,'unit')||headAt(p,'div'));
+/**
+ * Anggota yang tampil di Laporan: cakupan, lalu filter level, lalu (untuk level divisi, unit, dan staf)
+ * pilihan divisi/unit. orgs = pilihan divisi/unit yang tersedia untuk level itu.
+ */
+function repFilter(u){
+  const all=reportPeople(u),lv=P.rlv||'all',byLv=all.filter(p=>lv==='all'||p.level===lv);
   const levels=['all',...['ceo','div','unit','staff'].filter(l=>all.some(p=>p.level===l))];
+  let orgs=[],org='all';
+  if(lv==='div'||lv==='unit'||lv==='staff'){const m=new Map();byLv.forEach(p=>{const o=orgOf(p);if(o&&!m.has(o.id))m.set(o.id,o)});orgs=[...m.values()];if(orgs.some(o=>o.id===P.rorg))org=P.rorg}
+  const list=org==='all'?byLv:byLv.filter(p=>(orgOf(p)||{}).id===org);
+  return {all,list,lv,levels,orgs,org};
+}
+function orgSel(f){if(!f.orgs.length)return '';
+  const names=f.orgs.map(o=>o.dept||o.name),label=(o,i)=>names.filter(n=>n===names[i]).length>1?`${names[i]} · ${o.name}`:names[i];
+  return `<select class="inline" id="rorg" aria-label="${f.lv==='div'?tx('Pilih divisi'):tx('Pilih unit')}"><option value="all">${f.lv==='div'?tx('Semua divisi'):tx('Semua unit')}</option>${f.orgs.map((o,i)=>`<option value="${o.id}" ${o.id===f.org?'selected':''}>${esc(label(o,i))}</option>`).join('')}</select>`}
+function pageReport(){
+  const u=me(),f=repFilter(u),{all,list,lv,levels}=f;
   const tab=RTABS.some(t=>t[0]===P.rtab)?P.rtab:'score';
   const bar=`<div class="rep-bar"><div class="rep-tabs" role="group" aria-label="${tx('Jenis laporan')}">${RTABS.map(([k,l])=>`<button type="button" data-act="rtab" data-v="${k}" aria-pressed="${k===tab}" class="${k===tab?'on':''}">${tx(l)}</button>`).join('')}</div>
-    <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">${wideSel(u)}<select class="inline" id="rlv" aria-label="${tx('Filter level')}">${levels.map(l=>`<option value="${l}" ${l===lv?'selected':''}>${l==='all'?tx('Semua level'):lvlName(l)}</option>`).join('')}</select></div></div>`;
+    <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">${wideSel(u)}<select class="inline" id="rlv" aria-label="${tx('Filter level')}">${levels.map(l=>`<option value="${l}" ${l===lv?'selected':''}>${l==='all'?tx('Semua level'):lvlName(l)}</option>`).join('')}</select>${orgSel(f)}</div></div>`;
   const body={score:repScore,status:repStatus,drill:repDrill,blank:repBlank}[tab](list,all);
   return {eyebrow:wideOn(u)?esc(S.company):tx('Analisis'),title:tx('Laporan Kinerja'),html:bar+body};
 }
@@ -767,12 +784,12 @@ const A={
   'copy-tbl'(el){const t=$(el.dataset.t);if(!t)return;
     const rows=[...t.querySelectorAll('tr')].map(tr=>[...tr.children].map(c=>(c.dataset.x!=null?c.dataset.x:c.tagName==='TH'?c.textContent:c.innerText).replace(/\s+/g,' ').trim()).join('\t')).join('\n');
     navigator.clipboard?.writeText(rows).then(()=>toast(tx('Tabel disalin. Tempel di Excel dengan Ctrl+V')),()=>toast(tx('Browser menolak menyalin. Coba lagi.')))},
-  'copy-report'(){const u=me(),list=reportPeople(u).filter(p=>(P.rlv||'all')==='all'||p.level===P.rlv),PM=perMonths(),num=v=>v==null?'':v.toFixed(1).replace('.',DEC());
+  'copy-report'(){const u=me(),list=repFilter(u).list,PM=perMonths(),num=v=>v==null?'':v.toFixed(1).replace('.',DEC());
     const rows=[[tx('Nama'),tx('Jabatan'),tx('Unit'),...PM.map(a=>monS(a)+' '+yOf(a)),tx('Rata-rata {0}',perLabel())].join('\t'),...list.map(p=>[p.name,p.title,p.dept,...PM.map(a=>num(score(p.id,a))),num(avgPer(p.id))].join('\t'))].join('\n');
     navigator.clipboard?.writeText(rows).then(()=>toast(tx('Tabel disalin. Tempel di Excel dengan Ctrl+V')),()=>toast(tx('Browser menolak menyalin. Coba lagi.')))},
 };
 document.addEventListener('click',e=>{if(PP&&!e.target.closest('.period'))ppClose();const el=e.target.closest('[data-act]');if(!el)return;const f=A[el.dataset.act];if(f)f(el,e)});
-document.addEventListener('change',e=>{if(e.target.matches('[data-lang-sel]')){setLang(e.target.value);return}if(e.target.name==='ui-mode'){THEME=e.target.value;if(THEME==='auto')store.del(THEME_KEY);else store.set(THEME_KEY,THEME);applyTheme();toast(tx('Tampilan diubah'));return}if(e.target.matches('[data-pp-year]')){PP['y'+e.target.dataset.ppYear]=+e.target.value;ppDraw()}if(e.target.id==='rlv'){P.rlv=e.target.value;DD=null;render()}if(e.target.id==='wide'){P.wide=e.target.value;DD=null;render()}});
+document.addEventListener('change',e=>{if(e.target.matches('[data-lang-sel]')){setLang(e.target.value);return}if(e.target.name==='ui-mode'){THEME=e.target.value;if(THEME==='auto')store.del(THEME_KEY);else store.set(THEME_KEY,THEME);applyTheme();toast(tx('Tampilan diubah'));return}if(e.target.matches('[data-pp-year]')){PP['y'+e.target.dataset.ppYear]=+e.target.value;ppDraw()}if(e.target.id==='rlv'){P.rlv=e.target.value;P.rorg='all';DD=null;render();const r=$('#rlv');if(r)r.focus()}if(e.target.id==='rorg'){P.rorg=e.target.value;DD=null;render();const r=$('#rorg');if(r)r.focus()}if(e.target.id==='wide'){P.wide=e.target.value;DD=null;render()}});
 document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='lg-form')A.login()});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(PP){ppClose();$('#pp-btn')?.focus();return}closeModal()});
 document.addEventListener('input',e=>{if(e.target.id==='team-q'){const q=e.target.value.toLowerCase();$$('#team-body tr').forEach(tr=>tr.hidden=q&&!tr.dataset.q.includes(q))}});
