@@ -135,6 +135,12 @@ Sebelum dipakai sungguhan, ganti semua password dan matikan tampilan akun contoh
 
 Menu **Laporan** punya empat tab. Semua tab mengikuti periode, cakupan (Tim saya atau seluruh wilayah), dan filter level di kanan atas.
 
+Saat filter level diisi **Division Head**, **Unit Head**, atau **Staff**, muncul pilihan kedua di sebelahnya:
+
+- Untuk **Division Head**, pilihannya **Semua divisi** atau satu divisi.
+- Untuk **Unit Head** dan **Staff**, pilihannya **Semua unit** atau satu unit, misalnya Unit Penjualan Retail. Staff ikut unit kepala unitnya. Staff yang langsung di bawah kepala divisi ikut divisi itu.
+- Pilihan ini berlaku di keempat tab dan di tombol **Salin tabel**. Pilihan kembali ke "Semua" saat level diganti, dan diingat oleh browser.
+
 | Tab | Isi |
 | --- | --- |
 | Skor anggota | Sebaran penilaian anggota dan tabel skor bulanan (seperti sebelumnya) |
