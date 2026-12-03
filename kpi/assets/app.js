@@ -499,7 +499,7 @@ function pageReport(){
   const u=me(),f=repFilter(u),{all,list,lv,levels}=f;
   const tab=RTABS.some(t=>t[0]===P.rtab)?P.rtab:'score';
   const bar=`<div class="rep-bar"><div class="rep-tabs" role="group" aria-label="${tx('Jenis laporan')}">${RTABS.map(([k,l])=>`<button type="button" data-act="rtab" data-v="${k}" aria-pressed="${k===tab}" class="${k===tab?'on':''}">${tx(l)}</button>`).join('')}</div>
-    <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">${wideSel(u)}<select class="inline" id="rlv" aria-label="${tx('Filter level')}">${levels.map(l=>`<option value="${l}" ${l===lv?'selected':''}>${l==='all'?tx('Semua level'):lvlName(l)}</option>`).join('')}</select>${orgSel(f)}</div></div>`;
+    <div class="rep-ctl">${wideSel(u)}<select class="inline" id="rlv" aria-label="${tx('Filter level')}">${levels.map(l=>`<option value="${l}" ${l===lv?'selected':''}>${l==='all'?tx('Semua level'):lvlName(l)}</option>`).join('')}</select>${orgSel(f)}</div></div>`;
   const body={score:repScore,status:repStatus,drill:repDrill,blank:repBlank}[tab](list,all);
   return {eyebrow:wideOn(u)?esc(S.company):tx('Analisis'),title:tx('Laporan Kinerja'),html:bar+body};
 }
