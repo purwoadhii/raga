@@ -62,6 +62,7 @@ try {
 $csrf = kpi_csrf_token();
 $ver  = (string)@filemtime(__DIR__ . '/assets/app.js');
 $ver18n = (string)@filemtime(__DIR__ . '/assets/i18n.js');
+$verPdf = (string)@filemtime(__DIR__ . '/assets/pdf.js');
 header('Content-Type: text/html; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: SAMEORIGIN');
@@ -99,6 +100,7 @@ window.__BOOT__ = {
 };
 </script>
 <script src="assets/i18n.js?v=<?= htmlspecialchars($ver18n, ENT_QUOTES) ?>"></script>
+<script src="assets/pdf.js?v=<?= htmlspecialchars($verPdf, ENT_QUOTES) ?>"></script>
 <script src="assets/app.js?v=<?= htmlspecialchars($ver, ENT_QUOTES) ?>"></script>
 </body>
 </html>

@@ -150,6 +150,23 @@ Saat filter level diisi **Division Head**, **Unit Head**, atau **Staff**, muncul
 
 Setiap tabel punya tombol **Salin tabel** untuk ditempel ke Excel.
 
+#### Mengunduh laporan (CSV atau PDF)
+
+Tombol **Unduh** ada di kanan atas halaman Laporan. Pilih **CSV** atau **PDF**. File berisi tab yang sedang dibuka, dengan periode, cakupan, filter level, dan pilihan divisi/unit yang sama.
+
+- **CSV** bisa dibuka di Excel atau Google Sheets. Baris pertama berisi judul, periode, dan filter, lalu setiap tabel tab itu dipisah oleh baris kosong.
+  - Angka ditulis tanpa pemisah ribuan.
+  - Bila aplikasi memakai Bahasa Indonesia, Prancis, Jerman, atau Spanyol, kolom dipisah titik koma (;) dan desimal memakai koma. Ini yang diharapkan Excel di komputer dengan pengaturan wilayah tersebut.
+  - Untuk bahasa lain, kolom dipisah koma dan desimal memakai titik.
+  - Kalau Excel menaruh semua isi di satu kolom, buka lewat **Data > Dari Teks/CSV**.
+- **PDF** berukuran A4 mendatar, siap dicetak atau dibagikan.
+  - Isinya logo, judul, keterangan periode dan filter, tabel berwarna seperti di layar, dan nomor halaman.
+  - Kepala tabel diulang di setiap halaman.
+  - Untuk bahasa dengan huruf Latin, teks PDF bisa dicari dan disalin.
+  - Untuk bahasa Tionghoa, Jepang, dan Arab (atau nama dengan huruf khusus), setiap halaman disimpan sebagai gambar supaya hurufnya tampil benar. Ukuran filenya jadi lebih besar.
+- Drilldown KPI selalu diunduh dengan semua KPI turunan terbuka, sampai ke staf.
+- File dibuat di browser, jadi tidak perlu internet atau program tambahan di server.
+
 ### Memilih periode
 
 Tombol **Periode** di kanan atas membuka kalender dua kolom:
@@ -218,4 +235,4 @@ Menu **Pengaturan** menyediakan unduhan data dalam bentuk JSON. Untuk cadangan y
 | `config.php` | Data koneksi database, dibuat otomatis |
 | `lib/` | Program inti: database, login, hak akses, pemasangan, data contoh, tampilan dari menu Tampilan (`ui.php`), terjemahan pesan server (`i18n.php`) |
 | `uploads/` | Logo dan gambar yang diunggah sysAdmin di menu Tampilan |
-| `assets/` | Tampilan: `app.css`, `app.js`, terjemahan tampilan (`i18n.js`), `admin.css`, `logo.png` |
+| `assets/` | Tampilan: `app.css`, `app.js`, terjemahan tampilan (`i18n.js`), pembuat PDF unduhan laporan (`pdf.js`), `admin.css`, `logo.png` |
