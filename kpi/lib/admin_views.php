@@ -909,7 +909,8 @@ function adm_view_status(array $ctx): string
 function adm_tables_card(): string
 {
     $names = ['settings' => 'Pengaturan', 'users' => 'Anggota', 'kpis' => 'KPI', 'actuals' => 'Realisasi bulanan',
-              'login_attempts' => 'Percobaan login', 'activity' => 'Catatan aktivitas', 'admins' => 'Akun admin'];
+              'login_attempts' => 'Percobaan login', 'activity' => 'Catatan aktivitas', 'admins' => 'Akun admin',
+              'objectives' => 'Sasaran strategis', 'objective_links' => 'Hubungan antar sasaran', 'objective_kpis' => 'KPI pengukur sasaran'];
     $rows  = '';
     $total = 0.0;
     foreach (kpi_table_stats() as $t) {

@@ -63,6 +63,26 @@ function in_id(array $in, string $key, bool $required = true): ?int
     return (int)$v;
 }
 
+/** Daftar id (angka positif, tanpa kembar) dari isian berupa array. */
+function in_ids(array $in, string $key, int $max = 500): array
+{
+    $v = $in[$key] ?? [];
+    if (!is_array($v) || count($v) > $max) {
+        throw new KpiApiError('Isian "{0}" tidak valid.', 400, [$key]);
+    }
+    $out = [];
+    foreach ($v as $x) {
+        if (!is_numeric($x) || (int)$x <= 0) {
+            throw new KpiApiError('Isian "{0}" tidak valid.', 400, [$key]);
+        }
+        $out[(int)$x] = true;
+    }
+    return array_keys($out);
+}
+
+/** Perspektif Balanced Scorecard, dari atas ke bawah seperti di Strategy Map. */
+const KPI_PERSPECTIVES = ['fin', 'cus', 'ops', 'lrn'];
+
 function kpi_username_slug(string $raw): string
 {
     $s = mb_strtolower(trim($raw));
@@ -120,6 +140,90 @@ function kpi_public_kpi(array $k, bool $full = true): array
 }
 
 /**
+ * Strategy Map untuk satu pengguna. Semua anggota melihat sasaran strategis, panah sebab-akibat, dan
+ * nama KPI pengukurnya; angka capaian hanya terlihat untuk KPI dalam cakupannya ($visible = id KPI
+ * lengkap di bootstrap). "reach" = KPI dalam cakupan itu yang mengukur sasaran, atau yang diturunkan
+ * (bertingkat) dari KPI pengukurnya, supaya anggota tahu KPI mana miliknya yang mendukung sasaran.
+ */
+function kpi_strategy(array $visible): array
+{
+    $db   = db();
+    $objs = $db->query('SELECT * FROM objectives ORDER BY sort_order, id')->fetchAll();
+    if (!$objs) {
+        return ['objectives' => [], 'links' => []];
+    }
+    $links = $db->query('SELECT cause_id, effect_id FROM objective_links ORDER BY cause_id, effect_id')->fetchAll();
+    $rows  = $db->query('SELECT ok.objective_id, k.id, k.name, k.owner_id FROM objective_kpis ok
+        JOIN kpis k ON k.id = ok.kpi_id ORDER BY k.owner_id, k.sort_order, k.id')->fetchAll();
+    $kids = [];
+    foreach ($db->query('SELECT id, parent_id FROM kpis WHERE parent_id IS NOT NULL')->fetchAll() as $k) {
+        $kids[(int)$k['parent_id']][] = (int)$k['id'];
+    }
+    $byObj = [];
+    foreach ($rows as $r) {
+        $byObj[(int)$r['objective_id']][] = $r;
+    }
+    $out = [];
+    foreach ($objs as $o) {
+        $list  = $byObj[(int)$o['id']] ?? [];
+        $reach = [];
+        $seen  = [];
+        $stack = array_map(fn($r) => (int)$r['id'], $list);
+        while ($stack) {
+            $k = array_pop($stack);
+            if (isset($seen[$k])) {
+                continue;
+            }
+            $seen[$k] = true;
+            if (isset($visible[$k])) {
+                $reach[] = (string)$k;
+            }
+            foreach ($kids[$k] ?? [] as $c) {
+                $stack[] = $c;
+            }
+        }
+        $out[] = [
+            'id'    => (string)$o['id'],
+            'persp' => $o['persp'],
+            'name'  => $o['name'],
+            'desc'  => (string)($o['descr'] ?? ''),
+            'kpis'  => array_map(fn($r) => ['id' => (string)$r['id'], 'name' => $r['name'], 'ownerId' => (string)$r['owner_id']], $list),
+            'reach' => $reach,
+        ];
+    }
+    return [
+        'objectives' => $out,
+        'links'      => array_map(fn($l) => [(string)$l['cause_id'], (string)$l['effect_id']], $links),
+    ];
+}
+
+/** Sasaran strategis yang ada, atau galat 404. */
+function kpi_objective(int $id): array
+{
+    $st = db()->prepare('SELECT * FROM objectives WHERE id = ?');
+    $st->execute([$id]);
+    $o = $st->fetch();
+    if (!$o) {
+        throw new KpiApiError('Sasaran tidak ditemukan.', 404);
+    }
+    return $o;
+}
+
+/** Memastikan semua id ada di tabel; selain itu galat 404 dengan pesan yang diberikan. */
+function kpi_require_ids(string $table, array $ids, string $message): void
+{
+    if (!$ids) {
+        return;
+    }
+    $place = implode(',', array_fill(0, count($ids), '?'));
+    $st = db()->prepare("SELECT COUNT(*) FROM `$table` WHERE id IN ($place)");
+    $st->execute($ids);
+    if ((int)$st->fetchColumn() !== count($ids)) {
+        throw new KpiApiError($message, 404);
+    }
+}
+
+/**
  * Data lengkap untuk satu pengguna: struktur organisasi penuh,
  * tetapi KPI dan realisasi hanya untuk dirinya dan bawahannya.
  */
@@ -153,6 +257,7 @@ function kpi_bootstrap(array $viewer): array
             $parents[(int)$r['parent_id']] = true;
         }
     }
+    $fullIds = $ids;
     // KPI atasan yang hanya dipakai sebagai keterangan "mendukung ..."
     $missing = array_diff(array_keys($parents), array_keys($ids));
     if ($missing) {
@@ -212,6 +317,8 @@ function kpi_bootstrap(array $viewer): array
         'users'     => $users,
         'kpis'      => array_merge($kpis, $extra),
         'actuals'   => $actuals,
+        'vision'    => (string)kpi_setting('vision', ''),
+        'strategy'  => kpi_strategy($fullIds),
     ];
 }
 
@@ -665,6 +772,112 @@ function kpi_handle(string $action, array $in): array
                 kpi_set_setting('demo_mode', !empty($in['demoMode']) ? '1' : '0');
             }
             kpi_log((string)$me['id'], 'settings_save', '');
+            return ['data' => kpi_bootstrap($me)];
+        }
+
+        /* ---- Strategy Map: hanya CEO dan Superuser yang boleh mengubah ---- */
+
+        case 'obj_save': {
+            $me = kpi_require_user();
+            kpi_require_manager($me);
+            $db    = db();
+            $id    = in_id($in, 'id', false);
+            $name  = in_str($in, 'name', 160);
+            $persp = in_str($in, 'persp', 10);
+            $desc  = in_str($in, 'desc', 1000);
+            if ($name === '') {
+                throw new KpiApiError('Nama sasaran wajib diisi.');
+            }
+            if (!in_array($persp, KPI_PERSPECTIVES, true)) {
+                throw new KpiApiError('Perspektif tidak valid.');
+            }
+            $cur     = $id ? kpi_objective($id) : null;
+            $kpiIds  = in_ids($in, 'kpiIds');
+            $causes  = array_values(array_diff(in_ids($in, 'causeIds'), [$id]));
+            $effects = array_values(array_diff(in_ids($in, 'effectIds'), [$id]));
+            if (array_intersect($causes, $effects)) {
+                throw new KpiApiError('Satu sasaran tidak boleh sekaligus mendukung dan didukung oleh sasaran ini.');
+            }
+            kpi_require_ids('objectives', array_merge($causes, $effects), 'Sasaran tidak ditemukan.');
+            kpi_require_ids('kpis', $kpiIds, 'KPI tidak ditemukan.');
+
+            $db->beginTransaction();
+            try {
+                $last = $db->prepare('SELECT COALESCE(MAX(sort_order), 0) + 1 FROM objectives WHERE persp = ?');
+                if ($cur) {
+                    // Pindah perspektif: taruh di ujung baris yang baru.
+                    $ord = (int)$cur['sort_order'];
+                    if ($cur['persp'] !== $persp) {
+                        $last->execute([$persp]);
+                        $ord = (int)$last->fetchColumn();
+                    }
+                    $db->prepare('UPDATE objectives SET persp = ?, name = ?, descr = ?, sort_order = ? WHERE id = ?')
+                       ->execute([$persp, $name, $desc, $ord, $id]);
+                } else {
+                    $last->execute([$persp]);
+                    $db->prepare('INSERT INTO objectives (persp, name, descr, sort_order) VALUES (?,?,?,?)')
+                       ->execute([$persp, $name, $desc, (int)$last->fetchColumn()]);
+                    $id = (int)$db->lastInsertId();
+                }
+                $db->prepare('DELETE FROM objective_kpis WHERE objective_id = ?')->execute([$id]);
+                $ins = $db->prepare('INSERT INTO objective_kpis (objective_id, kpi_id) VALUES (?, ?)');
+                foreach ($kpiIds as $k) {
+                    $ins->execute([$id, $k]);
+                }
+                $db->prepare('DELETE FROM objective_links WHERE cause_id = ? OR effect_id = ?')->execute([$id, $id]);
+                $ins = $db->prepare('INSERT INTO objective_links (cause_id, effect_id) VALUES (?, ?)');
+                foreach ($causes as $c) {
+                    $ins->execute([$c, $id]);
+                }
+                foreach ($effects as $e) {
+                    $ins->execute([$id, $e]);
+                }
+                $db->commit();
+            } catch (Throwable $e) {
+                $db->rollBack();
+                throw $e;
+            }
+            kpi_log((string)$me['id'], 'obj_save', "objective=$id");
+            return ['data' => kpi_bootstrap($me), 'id' => (string)$id];
+        }
+
+        case 'obj_delete': {
+            $me = kpi_require_user();
+            kpi_require_manager($me);
+            $id = in_id($in, 'id');
+            kpi_objective($id);
+            db()->prepare('DELETE FROM objectives WHERE id = ?')->execute([$id]);
+            kpi_log((string)$me['id'], 'obj_delete', "objective=$id");
+            return ['data' => kpi_bootstrap($me)];
+        }
+
+        case 'obj_move': {
+            // Menggeser sasaran satu langkah ke kiri (dir -1) atau ke kanan (dir 1) dalam perspektifnya.
+            $me = kpi_require_user();
+            kpi_require_manager($me);
+            $id  = in_id($in, 'id');
+            $dir = (int)in_num($in, 'dir', 0);
+            $o   = kpi_objective($id);
+            $st  = db()->prepare('SELECT id FROM objectives WHERE persp = ? ORDER BY sort_order, id');
+            $st->execute([$o['persp']]);
+            $ids = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+            $i   = array_search($id, $ids, true);
+            $j   = $i + ($dir < 0 ? -1 : 1);
+            if ($dir !== 0 && $j >= 0 && $j < count($ids)) {
+                [$ids[$i], $ids[$j]] = [$ids[$j], $ids[$i]];
+                $up = db()->prepare('UPDATE objectives SET sort_order = ? WHERE id = ?');
+                foreach ($ids as $n => $oid) {
+                    $up->execute([$n + 1, $oid]);
+                }
+            }
+            return ['data' => kpi_bootstrap($me)];
+        }
+
+        case 'vision_save': {
+            $me = kpi_require_user();
+            kpi_require_manager($me);
+            kpi_set_setting('vision', in_str($in, 'vision', 300));
+            kpi_log((string)$me['id'], 'vision_save', '');
             return ['data' => kpi_bootstrap($me)];
         }
 

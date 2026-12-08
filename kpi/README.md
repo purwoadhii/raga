@@ -130,6 +130,7 @@ Sebelum dipakai sungguhan, ganti semua password dan matikan tampilan akun contoh
 - **8 bahasa tampilan**: Indonesia, Mandarin, Jepang, Arab, Inggris, Prancis, Jerman, dan Spanyol. Lihat [Bahasa](#bahasa).
 - **Periode bebas.** Lihat [Memilih periode](#memilih-periode).
 - **Laporan dengan empat tab.** Lihat [Laporan](#laporan).
+- **Strategy Map** (peta strategi Balanced Scorecard). Lihat [Strategy Map](#strategy-map).
 
 ### Laporan
 
@@ -166,6 +167,34 @@ Tombol **Unduh** ada di kanan atas halaman Laporan. Pilih **CSV** atau **PDF**. 
   - Untuk bahasa Tionghoa, Jepang, dan Arab (atau nama dengan huruf khusus), setiap halaman disimpan sebagai gambar supaya hurufnya tampil benar. Ukuran filenya jadi lebih besar.
 - Drilldown KPI selalu diunduh dengan semua KPI turunan terbuka, sampai ke staf.
 - File dibuat di browser, jadi tidak perlu internet atau program tambahan di server.
+
+### Strategy Map
+
+Menu **Strategy Map** menampilkan peta strategi perusahaan dengan cara Balanced Scorecard:
+
+- Empat baris perspektif, dari atas ke bawah: **Keuangan**, **Pelanggan**, **Proses Internal**, serta **Pembelajaran & Pertumbuhan**.
+- Setiap kotak adalah satu **sasaran strategis**, misalnya "Pengiriman tepat waktu".
+- **Panah** menunjukkan sebab-akibat. Sasaran di bawah mendukung sasaran di atasnya. Arahkan kursor ke sebuah sasaran untuk menyorot panah dan sasaran yang berhubungan.
+- Setiap sasaran diukur dengan satu atau beberapa **KPI**. Warna kotak adalah rata-rata capaian KPI tersebut dalam periode yang dipilih, dengan warna yang sama seperti di halaman lain.
+- **Visi** perusahaan tampil di atas peta.
+- Klik sebuah sasaran untuk melihat KPI pengukurnya, KPI Anda yang ikut mendukung (termasuk KPI turunannya), serta sasaran yang didukung dan mendukungnya.
+- Di **KPI Saya**, KPI yang mendukung sebuah sasaran diberi label nama sasaran itu.
+
+Siapa yang bisa apa:
+
+- Semua anggota bisa melihat peta, sasaran, dan panahnya.
+- Warna dan angka capaian hanya dihitung dari KPI yang boleh dilihat anggota itu, sesuai [Hak akses](#hak-akses). KPI di luar cakupannya ditulis "Di luar cakupan Anda".
+- Hanya **CEO** dan **Superuser** yang bisa menambah, mengubah, menggeser, dan menghapus sasaran, serta mengubah visi.
+
+Cara menambah sasaran (CEO atau Superuser):
+
+1. Klik **Tambah sasaran**, atau tombol **+** di ujung baris perspektif.
+2. Isi nama, pilih perspektif, dan tambahkan keterangan bila perlu.
+3. Centang KPI pengukurnya. Kotak cari membantu mencari KPI atau nama pemiliknya.
+4. Pilih sasaran yang **mendukung** sasaran ini (Didukung oleh) dan sasaran yang **didukungnya** (Mendukung). Panah dibuat otomatis.
+5. Klik **Simpan**.
+
+Di layar ponsel, panah diganti tulisan "Mendukung: ..." di bawah setiap sasaran. Data contoh sudah berisi 9 sasaran dan visi. Pemasangan lama mendapat tabel baru secara otomatis saat halaman pertama kali dibuka setelah pembaruan. Bila pemasangan lama memakai data contoh, contoh sasaran ikut ditambahkan.
 
 ### Memilih periode
 
@@ -221,7 +250,7 @@ Selain level, setiap anggota punya **role** yang diatur sysAdmin di menu **Anggo
 
 ## Cadangan data
 
-Menu **Pengaturan** menyediakan unduhan data dalam bentuk JSON. Untuk cadangan yang lengkap, gunakan juga fasilitas *backup database* di panel hosting.
+Menu **Pengaturan** menyediakan unduhan data dalam bentuk JSON, termasuk visi dan sasaran Strategy Map. Untuk cadangan yang lengkap, gunakan juga fasilitas *backup database* di panel hosting.
 
 ## Isi folder
 

@@ -212,4 +212,66 @@ function kpi_seed_demo(PDO $db, int $year): void
         ON DUPLICATE KEY UPDATE status = "rejected", note = VALUES(note)')
        ->execute([$kid['fajar.nugroho.k0'], $year, $lastMonth, 980,
                   'Mohon lampirkan rekap faktur penjualan sebagai bukti.', $uid['fajar.nugroho']]);
+
+    kpi_seed_strategy($db);
+}
+
+/**
+ * Contoh Strategy Map untuk data contoh: visi, sasaran strategis per perspektif, panah sebab-akibat,
+ * dan KPI CEO/kepala divisi yang mengukurnya. KPI dicari dari username pemilik dan nama KPI, jadi
+ * KPI yang sudah diganti atau dihapus dilewati. Tidak melakukan apa pun bila sudah ada sasaran.
+ */
+function kpi_seed_strategy(PDO $db): void
+{
+    if ((int)$db->query('SELECT COUNT(*) FROM objectives')->fetchColumn() > 0) {
+        return;
+    }
+    // [kunci, perspektif, nama, keterangan, [[username pemilik, nama KPI], ...]]
+    $objs = [
+        ['f1', 'fin', 'Meningkatkan pendapatan', 'Pertumbuhan penjualan dari kanal retail dan online.',
+            [['budi.santoso', 'Pendapatan Perusahaan']]],
+        ['f2', 'fin', 'Meningkatkan profitabilitas', 'Laba bersih tumbuh lebih cepat daripada biaya.',
+            [['budi.santoso', 'Margin Laba Bersih']]],
+        ['c1', 'cus', 'Pelanggan puas dan loyal', 'Produk berkualitas dan layanan yang bisa diandalkan.',
+            [['budi.santoso', 'Indeks Kepuasan Pelanggan'], ['hendra.gunawan', 'Tingkat Produk Cacat']]],
+        ['c2', 'cus', 'Memperluas basis pelanggan', 'Menambah pelanggan baru di kanal retail dan online.',
+            [['rina.wijaya', 'Jumlah Pelanggan Baru']]],
+        ['p1', 'ops', 'Pemasaran yang efektif', 'Biaya pemasaran tepat sasaran untuk mendapatkan pelanggan baru.',
+            [['rina.wijaya', 'Realisasi Biaya Pemasaran vs Anggaran']]],
+        ['p2', 'ops', 'Pengiriman tepat waktu', 'Pesanan sampai ke pelanggan sesuai janji.',
+            [['budi.santoso', 'Ketepatan Waktu Pengiriman']]],
+        ['p3', 'ops', 'Operasional yang efisien', 'Biaya produksi dan operasional sesuai anggaran.',
+            [['budi.santoso', 'Realisasi Biaya Operasional vs Anggaran'], ['hendra.gunawan', 'Realisasi Biaya Produksi vs Anggaran']]],
+        ['l1', 'lrn', 'SDM yang kompeten', 'Karyawan mendapat pelatihan yang cukup untuk tugasnya.',
+            [['siti.rahayu', 'Jam Pelatihan per Karyawan']]],
+        ['l2', 'lrn', 'Mempertahankan karyawan terbaik', 'Karyawan berprestasi betah dan berkembang di perusahaan.',
+            [['budi.santoso', 'Retensi Karyawan']]],
+    ];
+    // [sasaran pendukung, sasaran yang didukung]
+    $links = [['l1', 'p1'], ['l1', 'p2'], ['l1', 'p3'], ['l2', 'p3'], ['p1', 'c2'], ['p2', 'c1'],
+              ['p3', 'f2'], ['c1', 'f1'], ['c2', 'f1'], ['f1', 'f2']];
+
+    $find = $db->prepare('SELECT k.id FROM kpis k JOIN users u ON u.id = k.owner_id WHERE u.username = ? AND k.name = ? ORDER BY k.id LIMIT 1');
+    $insO = $db->prepare('INSERT INTO objectives (persp, name, descr, sort_order) VALUES (?,?,?,?)');
+    $insK = $db->prepare('INSERT IGNORE INTO objective_kpis (objective_id, kpi_id) VALUES (?,?)');
+    $insL = $db->prepare('INSERT IGNORE INTO objective_links (cause_id, effect_id) VALUES (?,?)');
+    $oid = [];
+    $ord = [];
+    foreach ($objs as [$key, $persp, $name, $desc, $kpis]) {
+        $o = $ord[$persp] = ($ord[$persp] ?? 0) + 1;
+        $insO->execute([$persp, $name, $desc, $o]);
+        $oid[$key] = (int)$db->lastInsertId();
+        foreach ($kpis as [$owner, $kname]) {
+            $find->execute([$owner, $kname]);
+            $k = $find->fetchColumn();
+            if ($k !== false) {
+                $insK->execute([$oid[$key], (int)$k]);
+            }
+        }
+    }
+    foreach ($links as [$a, $b]) {
+        $insL->execute([$oid[$a], $oid[$b]]);
+    }
+    $set = $db->prepare('INSERT INTO settings (skey, svalue) VALUES (?, ?) ON DUPLICATE KEY UPDATE svalue = svalue');
+    $set->execute(['vision', 'Menjadi produsen pilihan pelanggan di Indonesia dengan produk berkualitas dan layanan yang cepat.']);
 }
