@@ -13,7 +13,7 @@ declare(strict_types=1);
 const KPI_I18N_ADMIN = true;
 
 require __DIR__ . '/lib/db.php';
-require __DIR__ . '/lib/schema.php';
+require_once __DIR__ . '/lib/schema.php';
 require __DIR__ . '/lib/handlers.php';
 require __DIR__ . '/lib/auth.php';
 require __DIR__ . '/lib/admin.php';

@@ -84,13 +84,15 @@ function kpi_set_setting(string $key, $value): void
 }
 
 /** Versi skema terbaru. Pemasangan baru langsung memakai versi ini. */
-const KPI_SCHEMA_VERSION = 3;
+const KPI_SCHEMA_VERSION = 4;
 
 /**
  * Perubahan tabel untuk pemasangan lama, dijalankan sekali saat halaman dibuka.
  * Versi skema disimpan di settings (schema_version).
  *   2: kolom users.role (role anggota yang diatur sysAdmin).
  *   3: kolom users.role_scope (divisi atau unit yang dikelola Pengelola KPI).
+ *   4: tabel Strategy Map (objectives, objective_links, objective_kpis). Pemasangan dengan
+ *      data contoh langsung mendapat contoh sasaran strategis.
  */
 function kpi_migrate(): void
 {
@@ -99,6 +101,15 @@ function kpi_migrate(): void
     }
     kpi_add_column('users', 'role', "VARCHAR(12) NOT NULL DEFAULT 'anggota' AFTER level");
     kpi_add_column('users', 'role_scope', 'INT UNSIGNED NULL AFTER role');
+    require_once __DIR__ . '/schema.php';
+    require_once __DIR__ . '/demo.php';
+    $hadStrategy = (bool)db()->query("SHOW TABLES LIKE 'objectives'")->fetch();
+    foreach (kpi_strategy_table_sql() as $sql) {
+        db()->exec($sql);
+    }
+    if (!$hadStrategy && kpi_setting('demo_mode', '0') === '1') {
+        kpi_seed_strategy(db());
+    }
     kpi_set_setting('schema_version', (string)KPI_SCHEMA_VERSION);
 }
 

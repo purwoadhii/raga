@@ -13,8 +13,8 @@ if (PHP_SAPI !== 'cli') {
 }
 
 require __DIR__ . '/db.php';
-require __DIR__ . '/schema.php';
-require __DIR__ . '/demo.php';
+require_once __DIR__ . '/schema.php';
+require_once __DIR__ . '/demo.php';
 require __DIR__ . '/handlers.php';
 require __DIR__ . '/installer.php';
 

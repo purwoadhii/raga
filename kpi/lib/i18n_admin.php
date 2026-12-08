@@ -213,6 +213,9 @@ return [
     'Ukuran' => ["Size", "大小", "サイズ", "الحجم", "Taille", "Größe", "Tamaño"],
     'Pengaturan' => ["Settings", "设置", "設定", "الإعدادات", "Paramètres", "Einstellungen", "Configuración"],
     'Realisasi bulanan' => ["Monthly actuals", "月度实际值", "月次実績", "النتائج الشهرية", "Résultats mensuels", "Monatliche Ist-Werte", "Resultados mensuales"],
+    'Sasaran strategis' => ["Strategic objectives", "战略目标", "戦略目標", "الأهداف الاستراتيجية", "Objectifs stratégiques", "Strategische Ziele", "Objetivos estratégicos"],
+    'Hubungan antar sasaran' => ["Links between objectives", "目标之间的关联", "目標間のつながり", "الروابط بين الأهداف", "Liens entre objectifs", "Verknüpfungen zwischen Zielen", "Vínculos entre objetivos"],
+    'KPI pengukur sasaran' => ["KPIs measuring objectives", "衡量目标的 KPI", "目標を測る KPI", "مؤشرات قياس الأهداف", "KPI mesurant les objectifs", "KPIs zur Zielmessung", "KPI que miden los objetivos"],
     'Percobaan login' => ["Sign-in attempts", "登录尝试", "ログイン試行", "محاولات تسجيل الدخول", "Tentatives de connexion", "Anmeldeversuche", "Intentos de inicio de sesión"],
 
     // infraAdmin: daftar pemeriksaan

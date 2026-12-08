@@ -7,8 +7,8 @@
 declare(strict_types=1);
 
 require __DIR__ . '/lib/db.php';
-require __DIR__ . '/lib/schema.php';
-require __DIR__ . '/lib/demo.php';
+require_once __DIR__ . '/lib/schema.php';
+require_once __DIR__ . '/lib/demo.php';
 require __DIR__ . '/lib/handlers.php';
 require __DIR__ . '/lib/installer.php';
 

@@ -84,7 +84,46 @@ function kpi_schema_statements(): array
 
     $s[] = kpi_admin_table_sql();
 
+    foreach (kpi_strategy_table_sql() as $sql) {
+        $s[] = $sql;
+    }
+
     return $s;
+}
+
+/**
+ * Strategy Map: sasaran strategis per perspektif Balanced Scorecard, panah sebab-akibat antar sasaran,
+ * dan KPI yang mengukur tiap sasaran. Memakai IF NOT EXISTS supaya pemasangan lama ikut mendapat tabelnya.
+ */
+function kpi_strategy_table_sql(): array
+{
+    return [
+        "CREATE TABLE IF NOT EXISTS objectives (
+            id         INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            persp      VARCHAR(10)  NOT NULL,
+            name       VARCHAR(160) NOT NULL,
+            descr      TEXT,
+            sort_order INT NOT NULL DEFAULT 0,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+        // Sasaran cause_id mendukung (menjadi penyebab tercapainya) sasaran effect_id.
+        "CREATE TABLE IF NOT EXISTS objective_links (
+            cause_id  INT UNSIGNED NOT NULL,
+            effect_id INT UNSIGNED NOT NULL,
+            PRIMARY KEY (cause_id, effect_id),
+            KEY ix_objlinks_effect (effect_id),
+            CONSTRAINT fk_objlinks_cause FOREIGN KEY (cause_id) REFERENCES objectives (id) ON DELETE CASCADE,
+            CONSTRAINT fk_objlinks_effect FOREIGN KEY (effect_id) REFERENCES objectives (id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+        "CREATE TABLE IF NOT EXISTS objective_kpis (
+            objective_id INT UNSIGNED NOT NULL,
+            kpi_id       INT UNSIGNED NOT NULL,
+            PRIMARY KEY (objective_id, kpi_id),
+            KEY ix_objkpis_kpi (kpi_id),
+            CONSTRAINT fk_objkpis_obj FOREIGN KEY (objective_id) REFERENCES objectives (id) ON DELETE CASCADE,
+            CONSTRAINT fk_objkpis_kpi FOREIGN KEY (kpi_id) REFERENCES kpis (id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    ];
 }
 
 /**
@@ -185,5 +224,5 @@ function kpi_admin_defaults_in_use(PDO $pdo): array
 /** Urutan hapus tabel (anak lebih dulu). */
 function kpi_schema_tables(): array
 {
-    return ['admins', 'activity', 'login_attempts', 'actuals', 'kpis', 'users', 'settings'];
+    return ['admins', 'activity', 'login_attempts', 'actuals', 'objective_kpis', 'objective_links', 'objectives', 'kpis', 'users', 'settings'];
 }
