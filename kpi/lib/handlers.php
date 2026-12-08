@@ -140,61 +140,146 @@ function kpi_public_kpi(array $k, bool $full = true): array
 }
 
 /**
- * Strategy Map untuk satu pengguna. Semua anggota melihat sasaran strategis, panah sebab-akibat, dan
- * nama KPI pengukurnya; angka capaian hanya terlihat untuk KPI dalam cakupannya ($visible = id KPI
- * lengkap di bootstrap). "reach" = KPI dalam cakupan itu yang mengukur sasaran, atau yang diturunkan
- * (bertingkat) dari KPI pengukurnya, supaya anggota tahu KPI mana miliknya yang mendukung sasaran.
+ * Strategy Map untuk satu pengguna. Semua anggota melihat sasaran strategis, panah sebab-akibat,
+ * inisiatif, dan nama KPI yang terhubung; angka capaian hanya terlihat untuk KPI dalam cakupannya
+ * ($visible = id KPI lengkap di bootstrap). "reach" = KPI dalam cakupan itu yang terhubung langsung,
+ * atau yang diturunkan (bertingkat) dari KPI yang terhubung, supaya anggota tahu KPI mana miliknya
+ * yang ikut mendukung. Inisiatif mendukung sasaran bila salah satu KPI-nya adalah KPI pengukur
+ * sasaran itu atau turunannya ("objIds").
  */
 function kpi_strategy(array $visible): array
 {
     $db   = db();
-    $objs = $db->query('SELECT * FROM objectives ORDER BY sort_order, id')->fetchAll();
-    if (!$objs) {
-        return ['objectives' => [], 'links' => []];
-    }
-    $links = $db->query('SELECT cause_id, effect_id FROM objective_links ORDER BY cause_id, effect_id')->fetchAll();
-    $rows  = $db->query('SELECT ok.objective_id, k.id, k.name, k.owner_id FROM objective_kpis ok
-        JOIN kpis k ON k.id = ok.kpi_id ORDER BY k.owner_id, k.sort_order, k.id')->fetchAll();
     $kids = [];
     foreach ($db->query('SELECT id, parent_id FROM kpis WHERE parent_id IS NOT NULL')->fetchAll() as $k) {
         $kids[(int)$k['parent_id']][] = (int)$k['id'];
     }
-    $byObj = [];
-    foreach ($rows as $r) {
-        $byObj[(int)$r['objective_id']][] = $r;
-    }
-    $out = [];
-    foreach ($objs as $o) {
-        $list  = $byObj[(int)$o['id']] ?? [];
-        $reach = [];
+    // Semua KPI yang terhubung atau diturunkan dari KPI di $start.
+    $walk = function (array $start) use ($kids): array {
         $seen  = [];
-        $stack = array_map(fn($r) => (int)$r['id'], $list);
+        $stack = $start;
         while ($stack) {
             $k = array_pop($stack);
             if (isset($seen[$k])) {
                 continue;
             }
             $seen[$k] = true;
-            if (isset($visible[$k])) {
-                $reach[] = (string)$k;
-            }
             foreach ($kids[$k] ?? [] as $c) {
                 $stack[] = $c;
             }
         }
+        return $seen;
+    };
+    $reachOf = fn(array $all) => array_values(array_map('strval', array_keys(array_intersect_key($all, $visible))));
+    $kpiRef  = fn($r) => ['id' => (string)$r['id'], 'name' => $r['name'], 'ownerId' => (string)$r['owner_id']];
+
+    $objs  = $db->query('SELECT * FROM objectives ORDER BY sort_order, id')->fetchAll();
+    $links = $db->query('SELECT cause_id, effect_id FROM objective_links ORDER BY cause_id, effect_id')->fetchAll();
+    $byObj = [];
+    foreach ($db->query('SELECT ok.objective_id, k.id, k.name, k.owner_id FROM objective_kpis ok
+        JOIN kpis k ON k.id = ok.kpi_id ORDER BY k.owner_id, k.sort_order, k.id')->fetchAll() as $r) {
+        $byObj[(int)$r['objective_id']][] = $r;
+    }
+    $out  = [];
+    $full = [];
+    foreach ($objs as $o) {
+        $list = $byObj[(int)$o['id']] ?? [];
+        $all  = $walk(array_map(fn($r) => (int)$r['id'], $list));
+        $full[(string)$o['id']] = $all;
         $out[] = [
             'id'    => (string)$o['id'],
             'persp' => $o['persp'],
             'name'  => $o['name'],
             'desc'  => (string)($o['descr'] ?? ''),
-            'kpis'  => array_map(fn($r) => ['id' => (string)$r['id'], 'name' => $r['name'], 'ownerId' => (string)$r['owner_id']], $list),
-            'reach' => $reach,
+            'kpis'  => array_map($kpiRef, $list),
+            'reach' => $reachOf($all),
         ];
     }
+
+    $inis  = $db->query('SELECT * FROM initiatives ORDER BY (end_date IS NULL), end_date, id')->fetchAll();
+    $byIni = [];
+    foreach ($db->query('SELECT ik.initiative_id, k.id, k.name, k.owner_id FROM initiative_kpis ik
+        JOIN kpis k ON k.id = ik.kpi_id ORDER BY k.owner_id, k.sort_order, k.id')->fetchAll() as $r) {
+        $byIni[(int)$r['initiative_id']][] = $r;
+    }
+    $iout = [];
+    foreach ($inis as $i) {
+        $list = $byIni[(int)$i['id']] ?? [];
+        $ids  = array_map(fn($r) => (int)$r['id'], $list);
+        $objIds = [];
+        foreach ($full as $oid => $all) {
+            foreach ($ids as $k) {
+                if (isset($all[$k])) {
+                    $objIds[] = (string)$oid;
+                    break;
+                }
+            }
+        }
+        $iout[] = [
+            'id'        => (string)$i['id'],
+            'name'      => $i['name'],
+            'desc'      => (string)($i['descr'] ?? ''),
+            'ownerId'   => $i['owner_id'] === null ? null : (string)$i['owner_id'],
+            'start'     => $i['start_date'],
+            'end'       => $i['end_date'],
+            'status'    => $i['status'],
+            'progress'  => (int)$i['progress'],
+            'budget'    => $i['budget'] === null ? null : (float)$i['budget'],
+            'note'      => (string)($i['note'] ?? ''),
+            'updatedAt' => substr((string)$i['updated_at'], 0, 10),
+            'updatedBy' => $i['updated_by'] === null ? null : (string)$i['updated_by'],
+            'kpis'      => array_map($kpiRef, $list),
+            'reach'     => $reachOf($walk($ids)),
+            'objIds'    => $objIds,
+        ];
+    }
+
     return [
-        'objectives' => $out,
-        'links'      => array_map(fn($l) => [(string)$l['cause_id'], (string)$l['effect_id']], $links),
+        'objectives'  => $out,
+        'links'       => array_map(fn($l) => [(string)$l['cause_id'], (string)$l['effect_id']], $links),
+        'initiatives' => $iout,
     ];
+}
+
+/** Inisiatif yang ada, atau galat 404. */
+function kpi_initiative(int $id): array
+{
+    $st = db()->prepare('SELECT * FROM initiatives WHERE id = ?');
+    $st->execute([$id]);
+    $i = $st->fetch();
+    if (!$i) {
+        throw new KpiApiError('Inisiatif tidak ditemukan.', 404);
+    }
+    return $i;
+}
+
+/** Tanggal YYYY-MM-DD dari isian, atau null bila kosong. */
+function in_date(array $in, string $key): ?string
+{
+    $v = trim(in_str($in, $key, 10));
+    if ($v === '') {
+        return null;
+    }
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m) || !checkdate((int)$m[2], (int)$m[3], (int)$m[1])) {
+        throw new KpiApiError('Tanggal tidak valid.');
+    }
+    return $v;
+}
+
+const KPI_INI_STATUS = ['plan', 'run', 'hold', 'done'];
+
+/** Status dan progres inisiatif dari isian (Selesai selalu 100%). */
+function in_ini_progress(array $in): array
+{
+    $status = in_str($in, 'status', 8, 'plan');
+    if (!in_array($status, KPI_INI_STATUS, true)) {
+        throw new KpiApiError('Status tidak valid.');
+    }
+    $p = in_num($in, 'progress', 0.0);
+    if ($p === null || $p < 0 || $p > 100) {
+        throw new KpiApiError('Progres harus 0 sampai 100.');
+    }
+    return [$status, $status === 'done' ? 100 : (int)round($p)];
 }
 
 /** Sasaran strategis yang ada, atau galat 404. */
@@ -878,6 +963,85 @@ function kpi_handle(string $action, array $in): array
             kpi_require_manager($me);
             kpi_set_setting('vision', in_str($in, 'vision', 300));
             kpi_log((string)$me['id'], 'vision_save', '');
+            return ['data' => kpi_bootstrap($me)];
+        }
+
+        case 'ini_save': {
+            $me = kpi_require_user();
+            kpi_require_manager($me);
+            $db    = db();
+            $id    = in_id($in, 'id', false);
+            $name  = in_str($in, 'name', 160);
+            $desc  = in_str($in, 'desc', 1000);
+            $owner = in_id($in, 'ownerId', false);
+            $start = in_date($in, 'start');
+            $end   = in_date($in, 'end');
+            [$status, $progress] = in_ini_progress($in);
+            $budget = in_num($in, 'budget');
+            if ($name === '') {
+                throw new KpiApiError('Nama inisiatif wajib diisi.');
+            }
+            if ($start !== null && $end !== null && $end < $start) {
+                throw new KpiApiError('Tanggal selesai tidak boleh sebelum tanggal mulai.');
+            }
+            if ($budget !== null && ($budget < 0 || $budget > 1e15)) {
+                throw new KpiApiError('Anggaran tidak valid.');
+            }
+            if ($owner !== null) {
+                kpi_require_ids('users', [$owner], 'Anggota tidak ditemukan.');
+            }
+            $kpiIds = in_ids($in, 'kpiIds');
+            kpi_require_ids('kpis', $kpiIds, 'KPI tidak ditemukan.');
+            if ($id) {
+                kpi_initiative($id);
+            }
+            $db->beginTransaction();
+            try {
+                $vals = [$name, $desc, $owner, $start, $end, $status, $progress, $budget, (int)$me['id']];
+                if ($id) {
+                    $db->prepare('UPDATE initiatives SET name = ?, descr = ?, owner_id = ?, start_date = ?, end_date = ?, status = ?,
+                        progress = ?, budget = ?, updated_by = ? WHERE id = ?')->execute(array_merge($vals, [$id]));
+                } else {
+                    $db->prepare('INSERT INTO initiatives (name, descr, owner_id, start_date, end_date, status, progress, budget, updated_by)
+                        VALUES (?,?,?,?,?,?,?,?,?)')->execute($vals);
+                    $id = (int)$db->lastInsertId();
+                }
+                $db->prepare('DELETE FROM initiative_kpis WHERE initiative_id = ?')->execute([$id]);
+                $ins = $db->prepare('INSERT INTO initiative_kpis (initiative_id, kpi_id) VALUES (?, ?)');
+                foreach ($kpiIds as $k) {
+                    $ins->execute([$id, $k]);
+                }
+                $db->commit();
+            } catch (Throwable $e) {
+                $db->rollBack();
+                throw $e;
+            }
+            kpi_log((string)$me['id'], 'ini_save', "initiative=$id");
+            return ['data' => kpi_bootstrap($me), 'id' => (string)$id];
+        }
+
+        case 'ini_progress': {
+            // PIC (atau CEO / Superuser) memperbarui status, progres, dan catatan.
+            $me = kpi_require_user();
+            $id = in_id($in, 'id');
+            $i  = kpi_initiative($id);
+            if (!kpi_is_manager($me) && (int)($i['owner_id'] ?? 0) !== (int)$me['id']) {
+                throw new KpiApiError('Hanya PIC inisiatif, CEO, atau Superuser yang bisa memperbarui progres.', 403);
+            }
+            [$status, $progress] = in_ini_progress($in);
+            db()->prepare('UPDATE initiatives SET status = ?, progress = ?, note = ?, updated_by = ? WHERE id = ?')
+                ->execute([$status, $progress, in_str($in, 'note', 1000), (int)$me['id'], $id]);
+            kpi_log((string)$me['id'], 'ini_progress', "initiative=$id progress=$progress");
+            return ['data' => kpi_bootstrap($me)];
+        }
+
+        case 'ini_delete': {
+            $me = kpi_require_user();
+            kpi_require_manager($me);
+            $id = in_id($in, 'id');
+            kpi_initiative($id);
+            db()->prepare('DELETE FROM initiatives WHERE id = ?')->execute([$id]);
+            kpi_log((string)$me['id'], 'ini_delete', "initiative=$id");
             return ['data' => kpi_bootstrap($me)];
         }
 

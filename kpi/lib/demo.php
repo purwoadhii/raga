@@ -214,6 +214,7 @@ function kpi_seed_demo(PDO $db, int $year): void
                   'Mohon lampirkan rekap faktur penjualan sebagai bukti.', $uid['fajar.nugroho']]);
 
     kpi_seed_strategy($db);
+    kpi_seed_initiatives($db, $year);
 }
 
 /**
@@ -274,4 +275,54 @@ function kpi_seed_strategy(PDO $db): void
     }
     $set = $db->prepare('INSERT INTO settings (skey, svalue) VALUES (?, ?) ON DUPLICATE KEY UPDATE svalue = svalue');
     $set->execute(['vision', 'Menjadi produsen pilihan pelanggan di Indonesia dengan produk berkualitas dan layanan yang cepat.']);
+}
+
+/** Contoh inisiatif strategis yang terhubung ke KPI data contoh. Tidak melakukan apa pun bila sudah ada inisiatif. */
+function kpi_seed_initiatives(PDO $db, int $year): void
+{
+    if ((int)$db->query('SELECT COUNT(*) FROM initiatives')->fetchColumn() > 0) {
+        return;
+    }
+    $y = $year;
+    $n = $year + 1;
+    // [nama, keterangan, PIC, mulai, selesai, status, progres, anggaran, catatan, [[pemilik KPI, nama KPI], ...]]
+    $list = [
+        ['Program kartu member pelanggan', 'Kartu member dengan poin belanja untuk pelanggan toko retail.', 'agus.prasetyo',
+            "$y-03-01", "$y-12-31", 'run', 65, 150000000, 'Kartu member sudah dipakai di 9 dari 14 toko.',
+            [['rina.wijaya', 'Indeks Kepuasan Pelanggan'], ['agus.prasetyo', 'Pelanggan Baru Retail']]],
+        ['Kampanye iklan digital kanal online', 'Iklan media sosial dan mesin pencari untuk toko online.', 'maya.putri',
+            "$y-02-01", "$y-09-30", 'done', 100, 250000000, 'Selesai. Biaya per pelanggan turun 18%.',
+            [['maya.putri', 'Pelanggan Baru Online'], ['maya.putri', 'Biaya Akuisisi per Pelanggan']]],
+        ['Pelatihan teknik penjualan tim retail', 'Pelatihan bertahap untuk semua sales executive.', 'rudi.hartono',
+            "$y-04-01", "$y-10-31", 'run', 80, 60000000, 'Tinggal satu angkatan peserta.',
+            [['rudi.hartono', 'Jam Pelatihan per Karyawan'], ['agus.prasetyo', 'Penjualan Retail']]],
+        ['Optimasi rute pengiriman', 'Aplikasi perencanaan rute untuk armada pengiriman.', 'lina.marlina',
+            "$y-06-01", "$n-03-31", 'run', 40, 400000000, 'Uji coba di dua gudang.',
+            [['lina.marlina', 'Ketepatan Waktu Pengiriman']]],
+        ['Penerapan lean manufacturing', 'Mengurangi pemborosan dan produk cacat di lini produksi.', 'joko.susilo',
+            "$y-01-15", "$y-12-15", 'run', 70, 120000000, '',
+            [['joko.susilo', 'Tingkat Produk Cacat'], ['joko.susilo', 'Efisiensi Biaya Produksi']]],
+        ['Survei keterlibatan karyawan', 'Survei tahunan dan rencana tindak lanjut per divisi.', 'siti.rahayu',
+            "$n-01-15", "$n-03-31", 'plan', 0, 50000000, '',
+            [['budi.santoso', 'Retensi Karyawan']]],
+    ];
+    $user = $db->prepare('SELECT id FROM users WHERE username = ?');
+    $find = $db->prepare('SELECT k.id FROM kpis k JOIN users u ON u.id = k.owner_id WHERE u.username = ? AND k.name = ? ORDER BY k.id LIMIT 1');
+    $insI = $db->prepare('INSERT INTO initiatives (name, descr, owner_id, start_date, end_date, status, progress, budget, note, updated_by)
+        VALUES (?,?,?,?,?,?,?,?,?,?)');
+    $insK = $db->prepare('INSERT IGNORE INTO initiative_kpis (initiative_id, kpi_id) VALUES (?,?)');
+    foreach ($list as [$name, $desc, $pic, $start, $end, $status, $progress, $budget, $note, $kpis]) {
+        $user->execute([$pic]);
+        $owner = $user->fetchColumn();
+        $owner = $owner === false ? null : (int)$owner;
+        $insI->execute([$name, $desc, $owner, $start, $end, $status, $progress, $budget, $note, $owner]);
+        $id = (int)$db->lastInsertId();
+        foreach ($kpis as [$ku, $kname]) {
+            $find->execute([$ku, $kname]);
+            $k = $find->fetchColumn();
+            if ($k !== false) {
+                $insK->execute([$id, (int)$k]);
+            }
+        }
+    }
 }
