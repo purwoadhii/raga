@@ -131,6 +131,7 @@ Sebelum dipakai sungguhan, ganti semua password dan matikan tampilan akun contoh
 - **Periode bebas.** Lihat [Memilih periode](#memilih-periode).
 - **Laporan dengan empat tab.** Lihat [Laporan](#laporan).
 - **Strategy Map** (peta strategi Balanced Scorecard). Lihat [Strategy Map](#strategy-map).
+- **Inisiatif strategis** yang terhubung ke KPI. Lihat [Inisiatif](#inisiatif).
 
 ### Laporan
 
@@ -196,6 +197,25 @@ Cara menambah sasaran (CEO atau Superuser):
 
 Di layar ponsel, panah diganti tulisan "Mendukung: ..." di bawah setiap sasaran. Data contoh sudah berisi 9 sasaran dan visi. Pemasangan lama mendapat tabel baru secara otomatis saat halaman pertama kali dibuka setelah pembaruan. Bila pemasangan lama memakai data contoh, contoh sasaran ikut ditambahkan.
 
+### Inisiatif
+
+Menu **Inisiatif** berisi program atau proyek untuk mencapai target KPI, misalnya "Program kartu member pelanggan".
+
+- Setiap inisiatif punya **PIC** (penanggung jawab), tanggal mulai dan selesai, **status** (Belum mulai, Berjalan, Tertunda, Tuntas), **progres** dalam persen, anggaran (opsional), dan catatan progres.
+- Setiap inisiatif **terhubung ke satu atau beberapa KPI**. Daftar inisiatif menampilkan rata-rata capaian KPI terkait dalam periode yang dipilih.
+- Lewat KPI itu, inisiatif otomatis **mendukung sasaran** di Strategy Map: bila KPI-nya mengukur sebuah sasaran, atau diturunkan dari KPI pengukur sasaran. Kotak sasaran di Strategy Map menampilkan jumlah inisiatifnya, dan rincian sasaran mendaftar inisiatif tersebut.
+- Di **KPI Saya** dan halaman KPI lain, KPI yang terhubung diberi label nama inisiatifnya. Klik label untuk membuka rincian inisiatif.
+- Inisiatif yang belum tuntas padahal tanggal selesainya sudah lewat ditandai **Terlambat**.
+- Kotak ringkasan di atas daftar (Semua, Berjalan, Tuntas, Terlambat) bisa diklik untuk menyaring. Daftar juga bisa disaring per status dan per sasaran.
+
+Siapa yang bisa apa:
+
+- Semua anggota bisa melihat semua inisiatif. Capaian KPI hanya terlihat untuk KPI dalam cakupan masing-masing.
+- **CEO** dan **Superuser** bisa menambah, mengubah, dan menghapus inisiatif.
+- **PIC** bisa memperbarui status, progres, dan catatan progres inisiatifnya sendiri lewat tombol **Perbarui progres**.
+
+Data contoh sudah berisi 6 inisiatif. Pemasangan lama mendapat tabel baru secara otomatis saat halaman pertama kali dibuka setelah pembaruan, dan bila memakai data contoh, contoh inisiatif ikut ditambahkan.
+
 ### Memilih periode
 
 Tombol **Periode** di kanan atas membuka kalender dua kolom:
@@ -250,7 +270,7 @@ Selain level, setiap anggota punya **role** yang diatur sysAdmin di menu **Anggo
 
 ## Cadangan data
 
-Menu **Pengaturan** menyediakan unduhan data dalam bentuk JSON, termasuk visi dan sasaran Strategy Map. Untuk cadangan yang lengkap, gunakan juga fasilitas *backup database* di panel hosting.
+Menu **Pengaturan** menyediakan unduhan data dalam bentuk JSON, termasuk visi, sasaran Strategy Map, dan inisiatif. Untuk cadangan yang lengkap, gunakan juga fasilitas *backup database* di panel hosting.
 
 ## Isi folder
 

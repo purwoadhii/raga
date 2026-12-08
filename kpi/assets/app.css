@@ -481,8 +481,8 @@ td .sub{display:block;font-size:12px;color:var(--muted);font-weight:400}
 .sm-add:hover,.sm-add:focus-visible{border-color:var(--accent);color:var(--accent)}
 .sm-add svg{width:18px;height:18px}
 .sm-none{font-size:12.5px;color:var(--muted)}
-.tag.smap{display:inline-flex;align-items:center;gap:4px;background:var(--accent-soft);color:var(--accent)}
-.tag.smap svg{width:11px;height:11px}
+.tag.objtag{display:inline-flex;align-items:center;gap:4px;background:var(--accent-soft);color:var(--accent)}
+.tag.objtag svg{width:11px;height:11px}
 /* Rincian dan formulir sasaran */
 .sm-h{font-size:13px;margin:0 0 8px}
 .sm-score{display:flex;align-items:center;gap:14px;border-radius:10px;padding:12px 14px;background:var(--surface-2)}
@@ -517,3 +517,54 @@ td .sub{display:block;font-size:12px;color:var(--muted);font-weight:400}
   .sm-sup{position:static;width:auto;height:auto;clip:auto;white-space:normal;font-size:11.5px;color:var(--muted)}
 }
 @media print{.sm-obj.dim{opacity:1}}
+
+/* ===== Inisiatif ===== */
+.ist{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px;white-space:nowrap;background:var(--surface-2);color:var(--muted)}
+.ist.run{background:var(--accent-soft);color:var(--accent)}
+.ist.hold{background:var(--gold-soft);color:var(--gold)}
+.ist.done{background:var(--r1s);color:var(--r1)}
+.ist.late{background:var(--r4s);color:var(--r4)}
+.ibar{display:block;flex:1 1 auto;min-width:60px;height:7px;border-radius:99px;background:var(--surface-2);overflow:hidden}
+.ibar i{display:block;height:100%;border-radius:99px;background:var(--accent)}
+.ini-p{display:flex;align-items:center;gap:8px;min-width:120px}
+.ini-p b{font-size:12.5px;min-width:34px;text-align:end}
+.ini-tbl td{vertical-align:middle}
+.ini-tbl td:nth-child(2){min-width:150px}
+.ini-tbl .kname{min-width:220px}
+.ini-tbl td.nowrap,.nowrap{white-space:nowrap}
+.ini-ctl{display:flex;gap:6px;flex-wrap:wrap}
+.ini-ctl select.inline{max-width:240px;text-overflow:ellipsis}
+button.tile{font:inherit;color:inherit;text-align:start;width:100%;border:1px solid var(--line)}
+button.tile:hover{border-color:var(--accent)}
+button.tile.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.ini-box{background:var(--surface-2);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.ini-box .ibar{background:var(--surface)}
+.ini-note{margin:0;font-size:13px}
+.ini-info{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0}
+.ini-info div{min-width:0}
+.ini-info dt{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.ini-info dd{margin:2px 0 0;font-weight:600;font-size:13.5px;overflow-wrap:anywhere}
+@media (max-width:560px){.ini-info{grid-template-columns:1fr 1fr}}
+.tag.ini{display:inline-flex;align-items:center;gap:4px;border:0;font-family:inherit;cursor:pointer;background:var(--gold-soft);color:var(--gold)}
+.tag.ini:hover{text-decoration:underline}
+.tag.ini svg{width:11px;height:11px;flex:none}
+.sm-ini{display:flex;align-items:center;gap:4px;font-size:11.5px;color:var(--gold);font-weight:600}
+.sm-ini svg{width:12px;height:12px}
+.ini-chip .ist{margin-inline-start:2px}
+.ini-chip b{font-size:12px}
+.ip-range{width:100%;accent-color:var(--accent);margin-top:-6px}
+/* Ponsel: tiap inisiatif jadi kartu, tanpa geser ke samping. */
+@media (max-width:700px){
+  .ini-tbl{min-width:0}
+  .ini-tbl thead{display:none}
+  .ini-tbl,.ini-tbl tbody{display:block;width:100%}
+  .ini-tbl tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n n" "p s" "g g" "j k";gap:6px 12px;padding:12px 2px;border-bottom:1px solid var(--line)}
+  .ini-tbl tr:last-child{border-bottom:0}
+  .ini-tbl td{display:block;padding:0;border:0;min-width:0!important;white-space:normal}
+  .ini-tbl td.kname{grid-area:n}
+  .ini-tbl td:nth-child(2){grid-area:p}
+  .ini-tbl td:nth-child(3){grid-area:j;align-self:center;color:var(--muted)}
+  .ini-tbl td:nth-child(4){grid-area:s;justify-self:end;text-align:end}
+  .ini-tbl td:nth-child(5){grid-area:g}
+  .ini-tbl td:nth-child(6){grid-area:k;justify-self:end;align-self:center}
+}

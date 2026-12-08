@@ -84,7 +84,7 @@ function kpi_set_setting(string $key, $value): void
 }
 
 /** Versi skema terbaru. Pemasangan baru langsung memakai versi ini. */
-const KPI_SCHEMA_VERSION = 4;
+const KPI_SCHEMA_VERSION = 5;
 
 /**
  * Perubahan tabel untuk pemasangan lama, dijalankan sekali saat halaman dibuka.
@@ -93,6 +93,7 @@ const KPI_SCHEMA_VERSION = 4;
  *   3: kolom users.role_scope (divisi atau unit yang dikelola Pengelola KPI).
  *   4: tabel Strategy Map (objectives, objective_links, objective_kpis). Pemasangan dengan
  *      data contoh langsung mendapat contoh sasaran strategis.
+ *   5: tabel inisiatif (initiatives, initiative_kpis), juga dengan contoh untuk data contoh.
  */
 function kpi_migrate(): void
 {
@@ -109,6 +110,13 @@ function kpi_migrate(): void
     }
     if (!$hadStrategy && kpi_setting('demo_mode', '0') === '1') {
         kpi_seed_strategy(db());
+    }
+    $hadIni = (bool)db()->query("SHOW TABLES LIKE 'initiatives'")->fetch();
+    foreach (kpi_initiative_table_sql() as $sql) {
+        db()->exec($sql);
+    }
+    if (!$hadIni && kpi_setting('demo_mode', '0') === '1') {
+        kpi_seed_initiatives(db(), (int)kpi_setting('year', (int)date('Y')));
     }
     kpi_set_setting('schema_version', (string)KPI_SCHEMA_VERSION);
 }

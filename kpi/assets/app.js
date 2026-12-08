@@ -35,7 +35,8 @@ const IC={
  next:'<path d="M9 6l6 6-6 6"/>',
  check:'<path d="M5 12.5l4.5 4.5L19 7"/>',
  dl:'<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',
- smap:'<path d="M9 4L3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/>'
+ smap:'<path d="M9 4L3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/>',
+ ini:'<path d="M5 21V4"/><path d="M5 4h12.5l-2.5 4.5 2.5 4.5H5"/>'
 };
 const ico=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[n]}</svg>`;
 
@@ -301,7 +302,7 @@ function viewLogin(){
 
 /* ===== Shell ===== */
 function navItems(u){const hasTeam=childrenUsers(u.id).length>0;const pend=pendingFor(u.id).length;const all=viewAll(u)||!!areaExtra(u);
-  return [['home',tx('Beranda')],['mine',tx('KPI Saya')],(hasTeam||all)&&['team',hasTeam?tx('Tim Saya'):viewAll(u)?tx('Semua Anggota'):tx('Wilayah Kelola')],['tree',tx('Pohon KPI')],['smap',tx('Strategy Map')],['org',tx('Struktur Organisasi')],hasTeam&&['approve',tx('Persetujuan'),pend],(hasTeam||all)&&['report',tx('Laporan')],['settings',tx('Pengaturan')]].filter(Boolean)}
+  return [['home',tx('Beranda')],['mine',tx('KPI Saya')],(hasTeam||all)&&['team',hasTeam?tx('Tim Saya'):viewAll(u)?tx('Semua Anggota'):tx('Wilayah Kelola')],['tree',tx('Pohon KPI')],['smap',tx('Strategy Map')],['ini',tx('Inisiatif')],['org',tx('Struktur Organisasi')],hasTeam&&['approve',tx('Persetujuan'),pend],(hasTeam||all)&&['report',tx('Laporan')],['settings',tx('Pengaturan')]].filter(Boolean)}
 function shell(pg){const u=me();
   return `<div class="app"><aside class="side">
     <div class="brand">${logoImg('logo-img',0,'')}<div style="min-width:0"><b>Key Performance Indicator</b><span>${esc(S.company)}</span></div><button class="btn sm ghost out" data-act="logout" aria-label="${tx('Keluar')}">${ico('out')}</button></div>
@@ -359,7 +360,7 @@ function kpiTable(owner,opt={}){
     let act='';
     if(editDef)act+=`<button class="btn sm ghost" data-act="kpi-edit" data-id="${k.id}" title="${tx('Ubah KPI')}" aria-label="${tx('Ubah KPI')}">${ico('edit')}</button>`;
     if(approve&&e&&e.status==='submitted')act+=`<button class="btn sm good" data-act="appr" data-k="${k.id}" data-m="${m}">${tx('Setujui')}</button> <button class="btn sm" data-act="rej" data-k="${k.id}" data-m="${m}">${tx('Kembalikan')}</button>`;
-    return `<tr><td class="kname"><b>${esc(k.name)}</b><div class="meta"><span class="tag">${PERSP[k.persp]?tx(PERSP[k.persp]):esc(k.persp)}</span>${objTags(k)}${k.rollup!=='manual'?`<span class="tag auto">${k.rollup==='sum'?tx('Jumlah dari {0} KPI turunan',kids.length):tx('Rata-rata dari {0} KPI turunan',kids.length)}</span>`:''}${kids.length&&k.rollup==='manual'?`<span class="tag">${tx('{0} KPI turunan',kids.length)}</span>`:''}</div>
+    return `<tr><td class="kname"><b>${esc(k.name)}</b><div class="meta"><span class="tag">${PERSP[k.persp]?tx(PERSP[k.persp]):esc(k.persp)}</span>${objTags(k)}${iniTags(k)}${k.rollup!=='manual'?`<span class="tag auto">${k.rollup==='sum'?tx('Jumlah dari {0} KPI turunan',kids.length):tx('Rata-rata dari {0} KPI turunan',kids.length)}</span>`:''}${kids.length&&k.rollup==='manual'?`<span class="tag">${tx('{0} KPI turunan',kids.length)}</span>`:''}</div>
       ${par?`<div class="up">${tx('Mendukung: {0}',`${esc(par.name)} (${esc(userById(par.ownerId)?.name||'')})`)}</div>`:''}${e&&e.status==='rejected'&&e.note?`<div class="note">${tx('Catatan atasan: {0}',esc(e.note))}</div>`:''}</td>
       <td class="r num">${fmt(k.weight)}%</td><td class="r"><b class="num">${fmt(k.target,d)}</b> <span class="muted small">${esc(k.unit)}</span><div class="pol">${k.polarity==='max'?tx('↑ makin tinggi makin baik'):tx('↓ makin rendah makin baik')}</div></td>
       <td class="r">${valCell}</td><td class="achcell"><b class="num" style="color:var(--${rating(a).key==='na'?'muted':rating(a).key})">${a==null?'–':fmt(a,1)+'%'}</b>${track(a)}</td>
@@ -448,14 +449,14 @@ function objStat(o){const ks=o.kpis.map(x=>fullKpi(x.id)).filter(Boolean),as=ks.
 /** KPI milik pengguna yang mendukung sasaran (KPI pengukur atau turunannya). */
 const objMine=o=>(o.reach||[]).map(fullKpi).filter(k=>k&&k.ownerId===S.meId);
 /** Label sasaran strategis untuk satu KPI di daftar KPI. */
-const objTags=k=>SM().objectives.filter(o=>(o.reach||[]).includes(k.id)).map(o=>`<span class="tag smap">${ico('smap')}${esc(o.name)}</span>`).join('');
+const objTags=k=>SM().objectives.filter(o=>(o.reach||[]).includes(k.id)).map(o=>`<span class="tag objtag">${ico('smap')}${esc(o.name)}</span>`).join('');
 const pct0=a=>a==null?'–':fmt(a,0)+'%';
 
 function pageSmap(){
   const u=me(),mg=canManage(u),sm=SM(),n=sm.objectives.length;
-  const card=o=>{const st=objStat(o),r=rating(st.a),eff=objEffects(o.id),mine=u.level==='ceo'?0:objMine(o).length;
+  const card=o=>{const st=objStat(o),r=rating(st.a),eff=objEffects(o.id),mine=u.level==='ceo'?0:objMine(o).length,ni=objInis(o.id).length;
     const stat=st.ks.length?`<i></i><span class="num">${pct0(st.a)}</span><span class="vh"> ${r.label}</span> · ${tx('{0} KPI',o.kpis.length)}`:o.kpis.length?tx('{0} KPI',o.kpis.length):tx('Belum ada KPI');
-    return `<button type="button" class="sm-obj ${st.ks.length?r.key:'na'}" data-act="obj" data-id="${o.id}"><b dir="auto">${esc(o.name)}</b><span class="sm-st">${stat}</span>${mine?`<span class="sm-mine">${tx('KPI Anda: {0}',mine)}</span>`:''}${eff.length?`<span class="sm-sup">${tx('Mendukung: {0}',eff.map(e=>esc(e.name)).join(', '))}</span>`:''}</button>`};
+    return `<button type="button" class="sm-obj ${st.ks.length?r.key:'na'}" data-act="obj" data-id="${o.id}"><b dir="auto">${esc(o.name)}</b><span class="sm-st">${stat}</span>${ni?`<span class="sm-ini">${ico('ini')}${tx('{0} inisiatif',ni)}</span>`:''}${mine?`<span class="sm-mine">${tx('KPI Anda: {0}',mine)}</span>`:''}${eff.length?`<span class="sm-sup">${tx('Mendukung: {0}',eff.map(e=>esc(e.name)).join(', '))}</span>`:''}</button>`};
   const bands=SM_ORDER.map((p,i)=>{const os=sm.objectives.filter(o=>o.persp===p);
     return `<section class="sm-band" data-i="${i}" data-p="${p}" aria-label="${tx(PERSP[p])}"><div class="sm-lab"><b>${tx(PERSP[p])}</b><span>${tx('{0} sasaran',os.length)}</span></div>
       <div class="sm-row">${os.map(card).join('')}${mg?`<button type="button" class="sm-add" data-act="obj-new" data-p="${p}" title="${tx('Tambah sasaran di {0}',tx(PERSP[p]))}" aria-label="${tx('Tambah sasaran di {0}',tx(PERSP[p]))}">${ico('plus')}</button>`:os.length?'':`<span class="sm-none">${tx('Belum ada sasaran')}</span>`}</div></section>`}).join('');
@@ -516,23 +517,27 @@ function objView(id){const o=objById(id);if(!o){closeModal();return}
   <div class="sm-score ${st.ks.length?r.key:'na'}"><b class="num">${pct0(st.a)}</b><div><span>${lbl}</span><small>${tx('Rata-rata capaian KPI pengukur, {0}',perLabel())}</small></div></div>
   <div><h3 class="sm-h">${tx('Diukur dengan KPI')}</h3>${o.kpis.length?`<div class="tbl-wrap"><table><thead><tr><th>KPI</th><th class="c">${tx('Capaian {0}',monS(m))}</th><th class="c">${tx('Rata-rata {0}',perLabel())}</th></tr></thead><tbody>${rows}</tbody></table></div>`:`<p class="muted small">${mg?tx('Belum ada KPI pengukur. Klik Ubah untuk memilihnya.'):tx('Belum ada KPI pengukur')}</p>`}</div>
   ${mine.length?`<div><h3 class="sm-h">${tx('KPI Anda yang mendukung sasaran ini')}</h3><div class="sm-chips">${mine.map(k=>{const a=achPer(k);return `<span class="sm-kchip ${rating(a).key}">${esc(k.name)} <b class="num">${pct0(a)}</b></span>`}).join('')}</div></div>`:''}
+  ${(()=>{const is=objInis(id);return is.length?`<div><h3 class="sm-h">${tx('Inisiatif')}</h3><div class="sm-chips">${is.map(iniChip).join('')}</div></div>`:''})()}
   <div class="grid2"><div><h3 class="sm-h">${tx('Didukung oleh')}</h3>${chips(objCauses(id))}</div><div><h3 class="sm-h">${tx('Mendukung')}</h3>${chips(objEffects(id))}</div></div>
   <div class="foot">${mg?`<button class="btn danger left" data-act="obj-del" data-id="${o.id}">${tx('Hapus sasaran')}</button><button class="btn" data-act="obj-move" data-id="${o.id}" data-dir="${L}" title="${tx('Geser ke kiri')}" aria-label="${tx('Geser ke kiri')}">${ico('prev')}</button><button class="btn" data-act="obj-move" data-id="${o.id}" data-dir="${-L}" title="${tx('Geser ke kanan')}" aria-label="${tx('Geser ke kanan')}">${ico('next')}</button><button class="btn" data-act="obj-edit" data-id="${o.id}">${ico('edit')} ${tx('Ubah')}</button>`:''}<button class="btn primary" data-act="close">${tx('Tutup')}</button></div>`);
   const f=$('#modal .foot .btn.primary');if(f)f.focus()}
 
+/* Pemilih KPI dengan kotak cari, dikelompokkan per pemilik (dipakai formulir sasaran dan inisiatif). */
+function kpiPicker(sel,label,hint){const LVI={ceo:0,div:1,unit:2,staff:3};
+  const owners=S.users.filter(w=>kpisOf(w.id).some(k=>!k.stub)).sort((a,b)=>(LVI[a.level]??9)-(LVI[b.level]??9));
+  const kg=owners.map(w=>`<fieldset class="sm-kg" data-q="${esc((w.name+' '+(w.dept||'')).toLowerCase())}"><legend>${esc(w.name)} <span class="muted">· ${lvlLabel(w)}${w.dept?', '+esc(w.dept):''}</span></legend>${kpisOf(w.id).filter(k=>!k.stub).map(k=>`<label class="chk" data-q="${esc(k.name.toLowerCase())}"><input type="checkbox" name="o-kpi" value="${k.id}" ${sel.has(k.id)?'checked':''}><span>${esc(k.name)}</span><span class="tag">${PERSP[k.persp]?tx(PERSP[k.persp]):esc(k.persp)}</span></label>`).join('')}</fieldset>`).join('');
+  return `<div class="field"><span id="o-kl">${label}</span><input id="o-kq" type="search" autocomplete="off" placeholder="${tx('Cari KPI atau nama pemilik')}" aria-label="${tx('Cari KPI atau nama pemilik')}">
+    <div class="sm-pick" id="o-kpis" role="group" aria-labelledby="o-kl">${kg||`<p class="muted small">${tx('Belum ada KPI.')}</p>`}</div><span class="hint" id="o-kn">${tx('{0} KPI dipilih',sel.size)}</span>${hint?`<span class="hint">${hint}</span>`:''}</div>`}
 /* Formulir sasaran: nama, perspektif, KPI pengukur, dan sasaran yang mendukung / didukung. */
 function objForm(o,persp){const isNew=!o;o=o||{id:'',name:'',persp:SM_ORDER.includes(persp)?persp:'fin',desc:'',kpis:[]};
   const sel=new Set(o.kpis.map(x=>x.id)),cs=new Set(isNew?[]:objCauses(o.id).map(x=>x.id)),es=new Set(isNew?[]:objEffects(o.id).map(x=>x.id));
-  const others=SM().objectives.filter(x=>x.id!==o.id),LVI={ceo:0,div:1,unit:2,staff:3};
-  const owners=S.users.filter(w=>kpisOf(w.id).some(k=>!k.stub)).sort((a,b)=>(LVI[a.level]??9)-(LVI[b.level]??9));
-  const kg=owners.map(w=>`<fieldset class="sm-kg" data-q="${esc((w.name+' '+(w.dept||'')).toLowerCase())}"><legend>${esc(w.name)} <span class="muted">· ${lvlLabel(w)}${w.dept?', '+esc(w.dept):''}</span></legend>${kpisOf(w.id).filter(k=>!k.stub).map(k=>`<label class="chk" data-q="${esc(k.name.toLowerCase())}"><input type="checkbox" name="o-kpi" value="${k.id}" ${sel.has(k.id)?'checked':''}><span>${esc(k.name)}</span><span class="tag">${PERSP[k.persp]?tx(PERSP[k.persp]):esc(k.persp)}</span></label>`).join('')}</fieldset>`).join('');
+  const others=SM().objectives.filter(x=>x.id!==o.id);
   const och=(name,set)=>SM_ORDER.map(p=>{const os=others.filter(x=>x.persp===p);return os.length?`<div class="sm-og"><small>${tx(PERSP[p])}</small>${os.map(x=>`<label class="chk"><input type="checkbox" name="${name}" value="${x.id}" ${set.has(x.id)?'checked':''}><span>${esc(x.name)}</span></label>`).join('')}</div>`:''}).join('')||`<p class="muted small">${tx('Belum ada sasaran lain.')}</p>`;
   openModal(`<div><div class="eyebrow">${isNew?tx('Sasaran baru'):tx('Ubah sasaran')}</div><h2 style="font-size:18px;margin-top:4px">${isNew?tx('Tambah sasaran strategis'):esc(o.name)}</h2></div>
   <label class="field">${tx('Nama sasaran')}<input id="o-name" value="${esc(o.name)}" maxlength="160" placeholder="${tx('mis. Pelanggan puas dan loyal')}"></label>
   <label class="field">${tx('Perspektif')}<select id="o-persp">${SM_ORDER.map(p=>`<option value="${p}" ${p===o.persp?'selected':''}>${tx(PERSP[p])}</option>`).join('')}</select></label>
   <label class="field">${tx('Keterangan (opsional)')}<textarea id="o-desc" maxlength="1000">${esc(o.desc||'')}</textarea></label>
-  <div class="field"><span id="o-kl">${tx('Diukur dengan KPI')}</span><input id="o-kq" type="search" autocomplete="off" placeholder="${tx('Cari KPI atau nama pemilik')}" aria-label="${tx('Cari KPI atau nama pemilik')}">
-    <div class="sm-pick" id="o-kpis" role="group" aria-labelledby="o-kl">${kg||`<p class="muted small">${tx('Belum ada KPI.')}</p>`}</div><span class="hint" id="o-kn">${tx('{0} KPI dipilih',sel.size)}</span></div>
+  ${kpiPicker(sel,tx('Diukur dengan KPI'))}
   <div class="grid2"><div class="field"><span id="o-cl">${tx('Didukung oleh')}</span><div class="sm-pick sm" role="group" aria-labelledby="o-cl">${och('o-cause',cs)}</div><span class="hint">${tx('Sasaran yang membantu sasaran ini tercapai (panah masuk).')}</span></div>
   <div class="field"><span id="o-el">${tx('Mendukung')}</span><div class="sm-pick sm" role="group" aria-labelledby="o-el">${och('o-effect',es)}</div><span class="hint">${tx('Sasaran yang terbantu bila sasaran ini tercapai (panah keluar).')}</span></div></div>
   <div class="err" id="o-err"></div>
@@ -541,6 +546,89 @@ function visionForm(){openModal(`<div><div class="eyebrow">${tx('Strategy Map')}
   <label class="field">${tx('Visi perusahaan')}<textarea id="v-text" maxlength="300">${esc(S.vision||'')}</textarea><span class="hint">${tx('Tampil di atas Strategy Map. Kosongkan untuk menyembunyikan.')}</span></label>
   <div class="err" id="v-err"></div>
   <div class="foot"><button class="btn" data-act="close">${tx('Batal')}</button><button class="btn primary" data-act="vision-save">${tx('Simpan')}</button></div>`);const t=$('#v-text');if(t)t.focus()}
+
+/* ===== Halaman: Inisiatif =====
+ * Program atau proyek untuk mencapai target KPI. Setiap inisiatif terhubung ke satu atau beberapa KPI, dan melalui
+ * KPI itu ke sasaran di Strategy Map (bila KPI-nya mengukur sasaran, atau turunan dari KPI pengukurnya).
+ * Semua anggota bisa melihat. CEO dan Superuser menyusun; PIC memperbarui status dan progres (server memeriksa lagi).
+ */
+const INI_ST={plan:N_('Belum mulai'),run:N_('Berjalan'),hold:N_('Tertunda'),done:N_('Tuntas')};
+const INIS=()=>SM().initiatives||[];
+const iniById=id=>INIS().find(i=>i.id===id);
+const objInis=oid=>INIS().filter(i=>(i.objIds||[]).includes(oid));
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+/** Belum selesai padahal tanggal selesainya sudah lewat. */
+const iniLate=i=>i.status!=='done'&&!!i.end&&i.end<ymd(new Date());
+const iniCanUpd=i=>canManage(me())||(!!i.ownerId&&i.ownerId===S.meId);
+/** KPI terkait yang terlihat dan rata-rata capaiannya selama periode. */
+const iniStat=i=>objStat(i);
+const iniMine=i=>(i.reach||[]).map(fullKpi).filter(k=>k&&k.ownerId===S.meId);
+const iniTags=k=>INIS().filter(i=>i.kpis.some(x=>x.id===k.id)).map(i=>`<button type="button" class="tag ini" data-act="ini" data-id="${i.id}" title="${tx('Inisiatif')}">${ico('ini')}${esc(i.name)}</button>`).join('');
+function dateS(v){if(!v)return '–';const [y,m,d]=v.split('-').map(Number);try{return new Intl.DateTimeFormat(LOC(),{day:'numeric',month:'short',year:'numeric'}).format(new Date(y,m-1,d))}catch(e){return v}}
+const iniWhen=i=>i.start||i.end?`<bdi>${dateS(i.start)}</bdi> – <bdi>${dateS(i.end)}</bdi>`:'–';
+const iniPill=i=>`<span class="ist ${esc(i.status)}">${tx(INI_ST[i.status]||i.status)}</span>${iniLate(i)?` <span class="ist late">${tx('Terlambat')}</span>`:''}`;
+const iniBar=p=>`<span class="ibar" role="img" aria-label="${tx('Progres {0}%',p)}"><i style="width:${Math.max(0,Math.min(100,p))}%"></i></span>`;
+const iniChip=i=>`<button type="button" class="sm-chip ini-chip" data-act="ini" data-id="${i.id}"><span dir="auto">${esc(i.name)}</span>${iniPill(i)}<b class="num">${i.progress}%</b></button>`;
+const money=v=>v==null?'–':'Rp '+fmt(v);
+
+function pageIni(){
+  const u=me(),mg=canManage(u),all=INIS(),fs=P.ist||'',fo=objById(P.iobj)?P.iobj:'';
+  const list=all.filter(i=>(!fs||(fs==='late'?iniLate(i):i.status===fs))&&(!fo||(i.objIds||[]).includes(fo)));
+  const cnt=f=>all.filter(f).length,late=cnt(iniLate);
+  const tile=(label,n,sub,st,color)=>`<button type="button" class="card tile clickrow ${fs===st?'on':''}" data-act="ini-f" data-st="${st}" aria-pressed="${fs===st}"><span class="eyebrow">${label}</span><b class="num"${color?` style="color:${color}"`:''}>${n}</b><span class="sub">${sub}</span></button>`;
+  const tiles=`<div class="tiles">${tile(tx('Semua inisiatif'),all.length,tx('rata-rata progres {0}%',all.length?fmt(all.reduce((a,i)=>a+i.progress,0)/all.length,0):0),'')}${tile(tx('Berjalan'),cnt(i=>i.status==='run'),tx('sedang dikerjakan'),'run')}${tile(tx('Tuntas'),cnt(i=>i.status==='done'),tx('progres 100%'),'done','var(--r1)')}${tile(tx('Terlambat'),late,tx('lewat tanggal selesai'),'late',late?'var(--r4)':'')}</div>`;
+  const objOpts=SM_ORDER.map(p=>{const os=SM().objectives.filter(o=>o.persp===p);return os.length?`<optgroup label="${esc(tx(PERSP[p]))}">${os.map(o=>`<option value="${o.id}" ${o.id===fo?'selected':''}>${esc(o.name)}</option>`).join('')}</optgroup>`:''}).join('');
+  const ctl=`<div class="ini-ctl"><select class="inline" id="ist" aria-label="${tx('Status')}"><option value="">${tx('Semua status')}</option>${Object.entries(INI_ST).map(([k,l])=>`<option value="${k}" ${fs===k?'selected':''}>${tx(l)}</option>`).join('')}<option value="late" ${fs==='late'?'selected':''}>${tx('Terlambat')}</option></select>
+    <select class="inline" id="iobj" aria-label="${tx('Sasaran strategis')}"><option value="">${tx('Semua sasaran')}</option>${objOpts}</select></div>`;
+  const rows=list.map(i=>{const w=i.ownerId&&userById(i.ownerId),st=iniStat(i),objs=(i.objIds||[]).map(objById).filter(Boolean);
+    return `<tr><td class="kname"><button type="button" class="linkbtn" data-act="ini" data-id="${i.id}"><b dir="auto">${esc(i.name)}</b></button>${objs.length?`<div class="up">${tx('Mendukung: {0}',objs.map(o=>`<bdi>${esc(o.name)}</bdi>`).join(', '))}</div>`:''}</td>
+      <td>${w?`<b>${esc(w.name)}</b><span class="sub">${esc(w.dept||lvlLabel(w))}</span>`:'<span class="muted">–</span>'}</td>
+      <td class="nowrap small">${iniWhen(i)}</td><td>${iniPill(i)}</td>
+      <td><div class="ini-p">${iniBar(i.progress)}<b class="num">${i.progress}%</b></div></td>
+      <td class="nowrap">${tx('{0} KPI',i.kpis.length)}${st.ks.length?` · <b class="num" style="color:var(--${rating(st.a).key})">${pct0(st.a)}</b>`:''}</td></tr>`}).join('');
+  const table=list.length?`<div class="tbl-wrap"><table class="ini-tbl"><thead><tr><th>${tx('Inisiatif')}</th><th>${tx('PIC')}</th><th>${tx('Jadwal')}</th><th>${tx('Status')}</th><th>${tx('Progres')}</th><th>${tx('KPI terkait')}</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    :`<div class="empty">${all.length?tx('Tidak ada inisiatif yang cocok dengan pilihan ini.'):mg?tx('Belum ada inisiatif. Klik "Tambah inisiatif" untuk membuat.'):tx('Belum ada inisiatif. CEO atau Superuser dapat menyusunnya di halaman ini.')}</div>`;
+  const html=`${tiles}<div class="card" style="margin-top:16px"><div class="card-h"><div><h2>${tx('Inisiatif strategis')}</h2><p>${tx('Program atau proyek untuk mencapai target KPI. Setiap inisiatif terhubung ke KPI, dan melalui KPI itu ke sasaran di Strategy Map.')} ${tx('Capaian KPI terkait: rata-rata {0}.',perLabel())}</p></div>
+    <div class="row" style="gap:12px;align-items:center;flex-wrap:wrap">${ctl}${mg?`<button class="btn primary" data-act="ini-new">${ico('plus')} ${tx('Tambah inisiatif')}</button>`:''}</div></div>${table}</div>`;
+  return {eyebrow:tx('Balanced Scorecard'),title:tx('Inisiatif'),html};
+}
+
+/* Rincian satu inisiatif: progres, PIC, jadwal, KPI terkait, dan sasaran yang didukung. */
+function iniView(id){const i=iniById(id);if(!i){closeModal();return}
+  const mg=canManage(me()),m=P.to,w=i.ownerId&&userById(i.ownerId),by=i.updatedBy&&userById(i.updatedBy),st=iniStat(i),mine=iniMine(i);
+  const objs=(i.objIds||[]).map(objById).filter(Boolean);
+  const rows=i.kpis.map(x=>{const k=fullKpi(x.id),o=userById(x.ownerId);
+    return `<tr><td class="kname"><b>${esc(x.name)}</b><span class="sub">${esc(o?o.name:'')}${o&&o.dept?' · '+esc(o.dept):''}</span></td>${k?pctCell(ach(k,m))+pctCell(achPer(k),'avg'):`<td colspan="2" class="c muted small">${tx('Di luar cakupan Anda')}</td>`}</tr>`}).join('');
+  openModal(`<div><div class="eyebrow">${tx('Inisiatif')}</div><h2 style="font-size:18px;margin-top:4px" dir="auto">${esc(i.name)}</h2>${i.desc?`<p class="muted" style="margin:6px 0 0" dir="auto">${esc(i.desc)}</p>`:''}</div>
+  <div class="ini-box"><div class="ini-p">${iniPill(i)}${iniBar(i.progress)}<b class="num">${i.progress}%</b></div>${i.note?`<p class="ini-note" dir="auto">${esc(i.note)}</p>`:''}<small class="muted">${tx('Diperbarui {0} oleh {1}',dateS(i.updatedAt),by?esc(by.name):'–')}</small></div>
+  <dl class="ini-info"><div><dt>${tx('PIC')}</dt><dd>${w?esc(w.name):'–'}</dd></div><div><dt>${tx('Jadwal')}</dt><dd>${iniWhen(i)}</dd></div><div><dt>${tx('Anggaran')}</dt><dd class="num">${money(i.budget)}</dd></div><div><dt>${tx('Capaian KPI terkait')}</dt><dd class="num" style="color:var(--${st.ks.length?rating(st.a).key:'muted'})">${pct0(st.a)}</dd></div></dl>
+  <div><h3 class="sm-h">${tx('KPI terkait')}</h3>${i.kpis.length?`<div class="tbl-wrap"><table><thead><tr><th>KPI</th><th class="c">${tx('Capaian {0}',monS(m))}</th><th class="c">${tx('Rata-rata {0}',perLabel())}</th></tr></thead><tbody>${rows}</tbody></table></div>`:`<p class="muted small">${tx('Belum ada KPI terkait.')}</p>`}</div>
+  ${mine.length?`<div><h3 class="sm-h">${tx('KPI Anda yang terkait inisiatif ini')}</h3><div class="sm-chips">${mine.map(k=>{const a=achPer(k);return `<span class="sm-kchip ${rating(a).key}">${esc(k.name)} <b class="num">${pct0(a)}</b></span>`}).join('')}</div></div>`:''}
+  <div><h3 class="sm-h">${tx('Mendukung sasaran')}</h3>${objs.length?`<div class="sm-chips">${objs.map(x=>`<button type="button" class="sm-chip" data-act="obj" data-id="${x.id}"><span class="tag">${tx(PERSP[x.persp])}</span>${esc(x.name)}</button>`).join('')}</div>`:`<p class="muted small">${tx('Belum mendukung sasaran di Strategy Map. Hubungkan ke KPI pengukur sasaran atau turunannya.')}</p>`}</div>
+  <div class="foot">${mg?`<button class="btn danger left" data-act="ini-del" data-id="${i.id}">${tx('Hapus inisiatif')}</button><button class="btn" data-act="ini-edit" data-id="${i.id}">${ico('edit')} ${tx('Ubah')}</button>`:''}${iniCanUpd(i)?`<button class="btn" data-act="ini-prog" data-id="${i.id}">${ico('check')} ${tx('Perbarui progres')}</button>`:''}<button class="btn primary" data-act="close">${tx('Tutup')}</button></div>`);
+  const f=$('#modal .foot .btn.primary');if(f)f.focus()}
+
+const iniStSel=(id,v)=>`<select id="${id}">${Object.entries(INI_ST).map(([k,l])=>`<option value="${k}" ${k===v?'selected':''}>${tx(l)}</option>`).join('')}</select>`;
+/* Formulir inisiatif (CEO dan Superuser). */
+function iniForm(i){const isNew=!i;i=i||{id:'',name:'',desc:'',ownerId:'',start:'',end:'',status:'plan',progress:0,budget:null,kpis:[]};
+  const sel=new Set(i.kpis.map(x=>x.id)),ppl=everyone();
+  openModal(`<div><div class="eyebrow">${isNew?tx('Inisiatif baru'):tx('Ubah inisiatif')}</div><h2 style="font-size:18px;margin-top:4px">${isNew?tx('Tambah inisiatif'):esc(i.name)}</h2></div>
+  <label class="field">${tx('Nama inisiatif')}<input id="i-name" value="${esc(i.name)}" maxlength="160" placeholder="${tx('mis. Program kartu member pelanggan')}"></label>
+  <label class="field">${tx('Keterangan (opsional)')}<textarea id="i-desc" maxlength="1000">${esc(i.desc||'')}</textarea></label>
+  <label class="field">${tx('PIC (penanggung jawab)')}<select id="i-owner"><option value="">${tx('Belum ditentukan')}</option>${ppl.map(p=>`<option value="${p.id}" ${p.id===i.ownerId?'selected':''}>${'  '.repeat(Math.max(0,(p._d||1)-1))}${esc(p.name)}${p.dept?' · '+esc(p.dept):''}</option>`).join('')}</select><span class="hint">${tx('PIC bisa memperbarui status dan progres sendiri.')}</span></label>
+  <div class="grid2"><label class="field">${tx('Tanggal mulai')}<input id="i-start" type="date" value="${esc(i.start||'')}"></label><label class="field">${tx('Tanggal selesai')}<input id="i-end" type="date" value="${esc(i.end||'')}"></label></div>
+  <div class="grid2"><label class="field">${tx('Status')}${iniStSel('i-status',i.status)}</label><label class="field">${tx('Progres (%)')}<input id="i-prog" type="number" min="0" max="100" step="1" inputmode="numeric" value="${i.progress}"></label></div>
+  <label class="field">${tx('Anggaran (opsional)')}<input id="i-budget" type="number" min="0" step="any" inputmode="decimal" value="${i.budget==null?'':i.budget}"><span class="hint">${tx('Dalam rupiah.')}</span></label>
+  ${kpiPicker(sel,tx('KPI terkait'),tx('Inisiatif ikut tampil di sasaran Strategy Map yang diukur dengan KPI ini atau KPI atasannya.'))}
+  <div class="err" id="i-err"></div>
+  <div class="foot"><button class="btn" data-act="close">${tx('Batal')}</button><button class="btn primary" data-act="ini-save" data-id="${i.id||''}">${tx('Simpan')}</button></div>`);const n=$('#i-name');if(n&&isNew)n.focus()}
+/* Perbarui progres (PIC, CEO, Superuser). */
+function iniProgForm(i){openModal(`<div><div class="eyebrow">${tx('Perbarui progres')}</div><h2 style="font-size:18px;margin-top:4px" dir="auto">${esc(i.name)}</h2></div>
+  <div class="grid2"><label class="field">${tx('Status')}${iniStSel('ip-status',i.status)}</label><label class="field">${tx('Progres (%)')}<input id="ip-prog" type="number" min="0" max="100" step="1" inputmode="numeric" value="${i.progress}"></label></div>
+  <input id="ip-range" type="range" min="0" max="100" step="5" value="${i.progress}" aria-label="${tx('Progres (%)')}" class="ip-range">
+  <label class="field">${tx('Catatan progres (opsional)')}<textarea id="ip-note" maxlength="1000" placeholder="${tx('mis. Tahap 2 selesai, menunggu uji coba.')}">${esc(i.note||'')}</textarea></label>
+  <div class="err" id="ip-err"></div>
+  <div class="foot"><button class="btn" data-act="close">${tx('Batal')}</button><button class="btn primary" data-act="ini-prog-save" data-id="${i.id}">${tx('Simpan')}</button></div>`);const s=$('#ip-status');if(s)s.focus()}
 
 /* ===== Halaman: Struktur Organisasi ===== */
 function pageOrg(){
@@ -934,7 +1022,7 @@ function ppDraw(focus){const el=$('#pp');if(!el||!PP)return;
   const f=focus&&el.querySelector(focus);if(f)f.focus()}
 
 /* ===== Render ===== */
-const PAGES={home:pageHome,mine:pageMine,team:pageTeam,person:pagePerson,tree:pageTree,smap:pageSmap,org:pageOrg,approve:pageApprove,report:pageReport,settings:pageSettings};
+const PAGES={home:pageHome,mine:pageMine,team:pageTeam,person:pagePerson,tree:pageTree,smap:pageSmap,ini:pageIni,org:pageOrg,approve:pageApprove,report:pageReport,settings:pageSettings};
 function render(){cache.clear();PP=null;const u=me();
   if(!u){$('#app').innerHTML=viewLogin();return}
   const allowed=navItems(u).map(x=>x[0]).concat('person');if(!allowed.includes(P.page))P.page='home';
@@ -1032,6 +1120,20 @@ const A={
     run(async()=>{await api('obj_delete',{id:el.dataset.id});closeModal();render();toast(tx('Sasaran dihapus'))})},
   'obj-move'(el){const id=el.dataset.id,dir=+el.dataset.dir;
     run(async()=>{await api('obj_move',{id,dir});render();objView(id);const b=$(`#modal [data-act=obj-move][data-dir="${dir}"]`);if(b)b.focus()})},
+  'ini'(el){iniView(el.dataset.id)},
+  'ini-f'(el){P.ist=P.ist===el.dataset.st?'':el.dataset.st;render();const b=$(`[data-act=ini-f][data-st="${el.dataset.st}"]`);if(b)b.focus()},
+  'ini-new'(){iniForm(null)},
+  'ini-edit'(el){const i=iniById(el.dataset.id);if(i)iniForm(Object.assign({},i))},
+  'ini-save'(el){const g=id=>($(id)?.value||'').trim();
+    const d={id:el.dataset.id||null,name:g('#i-name'),desc:g('#i-desc'),ownerId:g('#i-owner')||null,start:g('#i-start'),end:g('#i-end'),status:g('#i-status'),progress:g('#i-prog')||0,budget:g('#i-budget'),kpiIds:[...document.querySelectorAll('#modal input[name="o-kpi"]:checked')].map(x=>x.value)};
+    const bad=!d.name?[N_('Nama inisiatif wajib diisi.'),'#i-name']:d.start&&d.end&&d.end<d.start?[N_('Tanggal selesai tidak boleh sebelum tanggal mulai.'),'#i-end']:null;
+    if(bad){$('#i-err').textContent=tx(bad[0]);$(bad[1]).focus();return}
+    runForm('#i-err',async()=>{const j=await api('ini_save',d);render();iniView(j.id);toast(tx('Inisiatif disimpan'))})},
+  'ini-del'(el){if(!el.classList.contains('armed')){el.classList.add('armed');el.textContent=tx('Klik lagi untuk hapus');return}
+    run(async()=>{await api('ini_delete',{id:el.dataset.id});closeModal();render();toast(tx('Inisiatif dihapus'))})},
+  'ini-prog'(el){const i=iniById(el.dataset.id);if(i)iniProgForm(i)},
+  'ini-prog-save'(el){const id=el.dataset.id,g=s=>($(s)?.value||'').trim();
+    runForm('#ip-err',async()=>{await api('ini_progress',{id,status:g('#ip-status'),progress:g('#ip-prog')||0,note:g('#ip-note')});render();iniView(id);toast(tx('Progres disimpan'))})},
   'vision-edit'(){visionForm()},
   'vision-save'(){const v=($('#v-text')?.value||'').trim();runForm('#v-err',async()=>{await api('vision_save',{vision:v});closeModal();render();toast(tx('Visi disimpan'))})},
   'dl-open'(el){const m=$('#dl-menu');if(!m)return;if(!m.hidden){dlClose(false);return}m.hidden=false;el.setAttribute('aria-expanded','true');const b=m.querySelector('button');if(b)b.focus()},
@@ -1044,14 +1146,17 @@ const A={
     navigator.clipboard?.writeText(rows).then(()=>toast(tx('Tabel disalin. Tempel di Excel dengan Ctrl+V')),()=>toast(tx('Browser menolak menyalin. Coba lagi.')))},
 };
 document.addEventListener('click',e=>{if(PP&&!e.target.closest('.period'))ppClose();if(!e.target.closest('.dl'))dlClose(false);const el=e.target.closest('[data-act]');if(!el)return;const f=A[el.dataset.act];if(f)f(el,e)});
-document.addEventListener('change',e=>{if(e.target.name==='o-kpi'){const n=$('#o-kn');if(n)n.textContent=tx('{0} KPI dipilih',$$('#modal input[name="o-kpi"]:checked').length);return}
+document.addEventListener('change',e=>{if(e.target.id==='ist'||e.target.id==='iobj'){P[e.target.id]=e.target.value;render();const r=$('#'+e.target.id);if(r)r.focus();return}
+  if(e.target.id==='i-status'||e.target.id==='ip-status'){if(e.target.value==='done')['#i-prog','#ip-prog','#ip-range'].forEach(s=>{const x=$(s);if(x)x.value=100});return}
+  if(e.target.name==='o-kpi'){const n=$('#o-kn');if(n)n.textContent=tx('{0} KPI dipilih',$$('#modal input[name="o-kpi"]:checked').length);return}
   if((e.target.name==='o-cause'||e.target.name==='o-effect')&&e.target.checked){const other=$(`#modal input[name="${e.target.name==='o-cause'?'o-effect':'o-cause'}"][value="${e.target.value}"]`);if(other)other.checked=false;return}
   if(e.target.matches('[data-lang-sel]')){setLang(e.target.value);return}if(e.target.name==='ui-mode'){THEME=e.target.value;if(THEME==='auto')store.del(THEME_KEY);else store.set(THEME_KEY,THEME);applyTheme();toast(tx('Tampilan diubah'));return}if(e.target.matches('[data-pp-year]')){PP['y'+e.target.dataset.ppYear]=+e.target.value;ppDraw()}if(e.target.id==='rlv'){P.rlv=e.target.value;P.rorg='all';DD=null;render();const r=$('#rlv');if(r)r.focus()}if(e.target.id==='rorg'){P.rorg=e.target.value;DD=null;render();const r=$('#rorg');if(r)r.focus()}if(e.target.id==='wide'){P.wide=e.target.value;DD=null;render()}});
 document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='lg-form')A.login()});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(PP){ppClose();$('#pp-btn')?.focus();return}if($('#dl-menu')&&!$('#dl-menu').hidden){dlClose(true);return}closeModal()});
 document.addEventListener('mouseover',smPoint);
 document.addEventListener('focusin',smPoint);
-document.addEventListener('input',e=>{if(e.target.id==='o-kq'){const q=e.target.value.trim().toLowerCase();
+document.addEventListener('input',e=>{if(e.target.id==='ip-range'||e.target.id==='ip-prog'){const o=$(e.target.id==='ip-range'?'#ip-prog':'#ip-range');if(o)o.value=e.target.value;return}
+  if(e.target.id==='o-kq'){const q=e.target.value.trim().toLowerCase();
     $$('#o-kpis .sm-kg').forEach(fs=>{const all=!q||fs.dataset.q.includes(q);let any=false;fs.querySelectorAll('label').forEach(l=>{const ok=all||l.dataset.q.includes(q);l.hidden=!ok;any=any||ok});fs.hidden=!any});return}
   if(e.target.id==='team-q'){const q=e.target.value.toLowerCase();$$('#team-body tr').forEach(tr=>tr.hidden=q&&!tr.dataset.q.includes(q))}});
 loadPref();

@@ -87,8 +87,44 @@ function kpi_schema_statements(): array
     foreach (kpi_strategy_table_sql() as $sql) {
         $s[] = $sql;
     }
+    foreach (kpi_initiative_table_sql() as $sql) {
+        $s[] = $sql;
+    }
 
     return $s;
+}
+
+/** Tabel inisiatif strategis (sejak skema v5): program atau proyek yang terhubung ke KPI. */
+function kpi_initiative_table_sql(): array
+{
+    return [
+        "CREATE TABLE IF NOT EXISTS initiatives (
+            id         INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            name       VARCHAR(160) NOT NULL,
+            descr      TEXT,
+            owner_id   INT UNSIGNED NULL,
+            start_date DATE NULL,
+            end_date   DATE NULL,
+            status     VARCHAR(8) NOT NULL DEFAULT 'plan',
+            progress   TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            budget     DECIMAL(18,2) NULL,
+            note       TEXT,
+            updated_by INT UNSIGNED NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            KEY ix_ini_owner (owner_id),
+            CONSTRAINT fk_ini_owner FOREIGN KEY (owner_id) REFERENCES users (id) ON DELETE SET NULL,
+            CONSTRAINT fk_ini_upd FOREIGN KEY (updated_by) REFERENCES users (id) ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+        "CREATE TABLE IF NOT EXISTS initiative_kpis (
+            initiative_id INT UNSIGNED NOT NULL,
+            kpi_id        INT UNSIGNED NOT NULL,
+            PRIMARY KEY (initiative_id, kpi_id),
+            KEY ix_inikpis_kpi (kpi_id),
+            CONSTRAINT fk_inikpis_ini FOREIGN KEY (initiative_id) REFERENCES initiatives (id) ON DELETE CASCADE,
+            CONSTRAINT fk_inikpis_kpi FOREIGN KEY (kpi_id) REFERENCES kpis (id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    ];
 }
 
 /**
@@ -224,5 +260,5 @@ function kpi_admin_defaults_in_use(PDO $pdo): array
 /** Urutan hapus tabel (anak lebih dulu). */
 function kpi_schema_tables(): array
 {
-    return ['admins', 'activity', 'login_attempts', 'actuals', 'objective_kpis', 'objective_links', 'objectives', 'kpis', 'users', 'settings'];
+    return ['admins', 'activity', 'login_attempts', 'actuals', 'initiative_kpis', 'initiatives', 'objective_kpis', 'objective_links', 'objectives', 'kpis', 'users', 'settings'];
 }
