@@ -58,6 +58,9 @@ applyTheme();
 
 /* ===== State ===== */
 let S=null, cache=new Map();
+/* Aturan penilaian dari sysAdmin > Penilaian KPI: ambang kategori (th), rumus KPI negatif (fMin), toleransi KPI stabil (stabTol), batas bawah capaian (floor). */
+const SC_DEF={th:[100,90,75],fMin:'inverse',stabTol:5,floor:0};
+let SC=SC_DEF;
 const BOOT=window.__BOOT__||{};
 /** Tampilan yang diatur sysAdmin di menu Tampilan: logo dan gambar halaman masuk. */
 const UI=Object.assign({logo:'assets/logo.png',logoOwn:false,art:null,showArt:true},BOOT.ui||{});
@@ -126,7 +129,7 @@ function langPicker(cls){const groups=[['asia',N_('Asia')],['europe',N_('Eropa')
 
 /* ===== Penghubung ke server ===== */
 let CSRF=BOOT.csrf||'', busy=false;
-function applyData(d){S=d;cache.clear();fixPeriod()}
+function applyData(d){S=d;SC=Object.assign({},SC_DEF,d&&d.scoring);cache.clear();fixPeriod()}
 async function api(action,payload){
   let r,j=null;
   try{r=await fetch('api.php',{method:'POST',credentials:'same-origin',cache:'no-store',
@@ -197,15 +200,30 @@ function actual(k,m){
     if(vals.length){const s=vals.reduce((a,b)=>a+b,0);v=k.rollup==='sum'?s:s/vals.length}}
   cache.set(key,v);return v;
 }
-function ach(k,m){const v=actual(k,m);if(v==null)return null;const t=+k.target;let a;
-  if(k.polarity==='max')a=t?v/t*100:0;else a=v<=0?S.cap:t/v*100;return Math.max(0,Math.min(S.cap,a))}
+/** Capaian (persen) dari realisasi v dan target t menurut polaritas KPI dan rumus di sysAdmin > Penilaian KPI. */
+function perf(pol,v,t){
+  if(pol==='min'){if(SC.fMin==='diff')return t?(2-v/t)*100:(v<=0?100:0);return v<=0?S.cap:t/v*100}
+  if(pol==='stab'){if(!t)return v===0?100:0;const dev=Math.abs(v-t)/Math.abs(t)*100;return dev<=SC.stabTol?100:100-(dev-SC.stabTol)}
+  if(pol==='bin')return v>=t?100:0;
+  return t?v/t*100:0}
+function ach(k,m){const v=actual(k,m);if(v==null)return null;return Math.max(SC.floor,Math.min(S.cap,perf(k.polarity,v,+k.target)))}
 function score(id,m){const key='s|'+id+'|'+m;if(cache.has(key))return cache.get(key);
   let sw=0,s=0;kpisOf(id).forEach(k=>{const a=ach(k,m);if(a!=null){sw+=+k.weight;s+=a*k.weight}});
   const r=sw?s/sw:null;cache.set(key,r);return r}
 /** Rata-rata skor bulanan selama periode yang dipilih (bulan tanpa data tidak dihitung). */
 function avgPer(id){const a=[];for(let i=P.from;i<=P.to;i++){const s=score(id,i);if(s!=null)a.push(s)}return a.length?a.reduce((x,y)=>x+y,0)/a.length:null}
 function avgScore(list,m){const a=list.map(u=>score(u.id,m)).filter(x=>x!=null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null}
-function rating(s){if(s==null)return{key:'na',label:tx('Belum ada data')};if(s>=100)return{key:'r1',label:tx('Melampaui Target')};if(s>=90)return{key:'r2',label:tx('Memenuhi Target')};if(s>=75)return{key:'r3',label:tx('Perlu Perhatian')};return{key:'r4',label:tx('Di Bawah Target')}}
+const RLAB={r1:N_('Melampaui Target'),r2:N_('Memenuhi Target'),r3:N_('Perlu Perhatian'),r4:N_('Di Bawah Target'),na:N_('Belum ada data')};
+function rating(s){const t=SC.th,k=s==null?'na':s>=t[0]?'r1':s>=t[1]?'r2':s>=t[2]?'r3':'r4';return {key:k,label:tx(RLAB[k])}}
+/** Rentang angka tiap kategori, mis. ≥100, 90–99, 75–89, <75 (mengikuti ambang di sysAdmin). */
+function band(k){const [a,b,c]=SC.th;return {r1:'≥'+a,r2:b+'–'+(a-1),r3:c+'–'+(b-1),r4:'<'+c}[k]||''}
+const legendHtml=()=>`<div class="legend" style="margin:0">${['r1','r2','r3','r4'].map(k=>`<span><i style="background:var(--${k})"></i>${esc(band(k))}%</span>`).join('')}</div>`;
+/** Polaritas KPI: label pilihan di formulir, keterangan singkat di daftar KPI, dan rumusnya. */
+const POL_OPT={max:N_('↑ Makin tinggi makin baik'),min:N_('↓ Makin rendah makin baik'),stab:N_('◎ Tepat target (stabil)'),bin:N_('✓ Ya/Tidak (tercapai atau tidak)')};
+function polShort(p){return p==='min'?tx('↓ makin rendah makin baik'):p==='stab'?tx('◎ tepat target (±{0}%)',fmt(SC.stabTol,1).replace(/[.,]0$/,'')):p==='bin'?tx('✓ ya/tidak'):tx('↑ makin tinggi makin baik')}
+function polRule(p){return p==='min'?(SC.fMin==='diff'?tx('Capaian = (2 − Realisasi ÷ Target) × 100'):tx('Capaian = (Target ÷ Realisasi) × 100'))
+  :p==='stab'?tx('Capaian 100% bila realisasi dalam ±{0}% dari target. Di luar itu berkurang sebesar selisihnya.',fmt(SC.stabTol,1).replace(/[.,]0$/,''))
+  :p==='bin'?tx('Capaian 100% bila realisasi ≥ target, selain itu 0%.'):tx('Capaian = (Realisasi ÷ Target) × 100')}
 const pill=s=>{const r=rating(s);return `<span class="pill ${r.key}">${r.label}</span>`};
 const weightSum=id=>kpisOf(id).reduce((a,k)=>a+(+k.weight||0),0);
 function pendingFor(id){const out=[];childrenUsers(id).forEach(u=>kpisOf(u.id).forEach(k=>{const a=S.actuals[k.id]||{};Object.keys(a).forEach(m=>{if(a[m].status==='submitted')out.push({u,k,m:+m,e:a[m]})})}));return out}
@@ -322,11 +340,11 @@ function pageHome(){
     <div class="hero-stats"><div><b class="num">${fs(avgPer(u.id))}</b><span>${tx('Rata-rata {0}',perLabel())}</span></div><div><b class="num">${ks.length}</b><span>${tx('KPI aktif')}</span></div>
     <div><b class="num">${ks.filter(k=>{const a=ach(k,m);return a!=null&&a>=100}).length}/${ks.length}</b><span>${tx('KPI tercapai')}</span></div></div></div>
     <button class="btn primary" data-act="go" data-page="mine">${ico('mine')} ${tx('Lihat KPI Saya')}</button></div>`;
-  if(subs.length){const ts=subs.map(x=>score(x.id,m));const low=ts.filter(x=>x!=null&&x<90).length;const pend=pendingFor(u.id).length;
+  if(subs.length){const ts=subs.map(x=>score(x.id,m));const low=ts.filter(x=>x!=null&&x<SC.th[1]).length;const pend=pendingFor(u.id).length;
     html+=`<div class="tiles">
     <div class="card tile"><span class="eyebrow">${tx('Rata-rata skor tim')}</span><b class="num">${fs(avgScore(subs,m))}</b><span class="sub">${tx('{0} orang di bawah Anda',subs.length)}</span></div>
-    <div class="card tile"><span class="eyebrow">${tx('Memenuhi target')}</span><b class="num">${ts.filter(x=>x!=null&&x>=90).length}</b><span class="sub">${tx('skor ≥ 90')}</span></div>
-    <div class="card tile"><span class="eyebrow">${tx('Perlu perhatian')}</span><b class="num" style="color:${low?'var(--r4)':'inherit'}">${low}</b><span class="sub">${tx('skor di bawah 90')}</span></div>
+    <div class="card tile"><span class="eyebrow">${tx('Memenuhi target')}</span><b class="num">${ts.filter(x=>x!=null&&x>=SC.th[1]).length}</b><span class="sub">${tx('skor ≥ {0}',SC.th[1])}</span></div>
+    <div class="card tile"><span class="eyebrow">${tx('Perlu perhatian')}</span><b class="num" style="color:${low?'var(--r4)':'inherit'}">${low}</b><span class="sub">${tx('skor di bawah {0}',SC.th[1])}</span></div>
     <div class="card tile clickrow" data-act="go" data-page="approve"><span class="eyebrow">${tx('Menunggu persetujuan')}</span><b class="num" style="color:${pend?'var(--gold)':'inherit'}">${pend}</b><span class="sub">${tx('realisasi dari bawahan langsung')}</span></div></div>`}
   const CM=chartMonths(),series=[{name:tx('Skor saya'),color:'var(--accent)',values:CM.map(a=>score(u.id,a)),area:true}];
   if(subs.length)series.push({name:tx('Rata-rata tim'),color:'var(--gold)',values:CM.map(a=>avgScore(subs,a)),dash:true,w:2});
@@ -335,9 +353,9 @@ function pageHome(){
   html+=`<div class="cols"><div class="card"><div class="card-h"><div><h2>${tx('Tren skor {0}',perYears())}</h2><p>${tx('Skor tertimbang bulanan, skala 0–{0}',S.cap)}</p></div></div>${lineChart(series,CM)}</div>${right}</div>`;
   // KPI perlu perhatian
   const scope=[u,...subs];const att=[];
-  scope.forEach(p=>kpisOf(p.id).forEach(k=>{const a=ach(k,m);if(a!=null&&a<90)att.push({p,k,a})}));
+  scope.forEach(p=>kpisOf(p.id).forEach(k=>{const a=ach(k,m);if(a!=null&&a<SC.th[1])att.push({p,k,a})}));
   att.sort((a,b)=>a.a-b.a);
-  html+=`<div class="card"><div class="card-h"><div><h2>${tx('KPI yang perlu perhatian')}</h2><p>${subs.length?tx('Capaian di bawah 90% pada {0} di seluruh tim Anda',monY(m)):tx('Capaian di bawah 90% pada {0}',monY(m))}</p></div><span class="tag">${att.length} KPI</span></div>
+  html+=`<div class="card"><div class="card-h"><div><h2>${tx('KPI yang perlu perhatian')}</h2><p>${subs.length?tx('Capaian di bawah {1}% pada {0} di seluruh tim Anda',monY(m),SC.th[1]):tx('Capaian di bawah {1}% pada {0}',monY(m),SC.th[1])}</p></div><span class="tag">${att.length} KPI</span></div>
   ${att.length?`<div class="tbl-wrap"><table><thead><tr><th>KPI</th><th>${tx('Pemilik')}</th><th class="r">${tx('Target')}</th><th class="r">${tx('Realisasi')}</th><th>${tx('Capaian')}</th></tr></thead><tbody>
   ${att.slice(0,10).map(({p,k,a})=>`<tr class="clickrow" data-act="person" data-id="${p.id}"><td class="kname"><b>${esc(k.name)}</b></td><td><div class="pname">${av(p)}<div><b>${esc(p.name)}</b><span>${esc(p.dept)}</span></div></div></td>
   <td class="r num">${fmt(k.target,decOf(k))} <span class="muted small">${esc(k.unit)}</span></td><td class="r num">${fmt(actual(k,m),decOf(k))}</td><td class="achcell"><b class="num" style="color:var(--${rating(a).key})">${fmt(a,1)}%</b>${track(a)}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">${tx('Semua KPI berjalan sesuai target bulan ini.')}</div>`}</div>`;
@@ -362,7 +380,7 @@ function kpiTable(owner,opt={}){
     if(approve&&e&&e.status==='submitted')act+=`<button class="btn sm good" data-act="appr" data-k="${k.id}" data-m="${m}">${tx('Setujui')}</button> <button class="btn sm" data-act="rej" data-k="${k.id}" data-m="${m}">${tx('Kembalikan')}</button>`;
     return `<tr><td class="kname"><b>${esc(k.name)}</b><div class="meta"><span class="tag">${PERSP[k.persp]?tx(PERSP[k.persp]):esc(k.persp)}</span>${objTags(k)}${iniTags(k)}${k.rollup!=='manual'?`<span class="tag auto">${k.rollup==='sum'?tx('Jumlah dari {0} KPI turunan',kids.length):tx('Rata-rata dari {0} KPI turunan',kids.length)}</span>`:''}${kids.length&&k.rollup==='manual'?`<span class="tag">${tx('{0} KPI turunan',kids.length)}</span>`:''}</div>
       ${par?`<div class="up">${tx('Mendukung: {0}',`${esc(par.name)} (${esc(userById(par.ownerId)?.name||'')})`)}</div>`:''}${e&&e.status==='rejected'&&e.note?`<div class="note">${tx('Catatan atasan: {0}',esc(e.note))}</div>`:''}</td>
-      <td class="r num">${fmt(k.weight)}%</td><td class="r"><b class="num">${fmt(k.target,d)}</b> <span class="muted small">${esc(k.unit)}</span><div class="pol">${k.polarity==='max'?tx('↑ makin tinggi makin baik'):tx('↓ makin rendah makin baik')}</div></td>
+      <td class="r num">${fmt(k.weight)}%</td><td class="r"><b class="num">${fmt(k.target,d)}</b> <span class="muted small">${esc(k.unit)}</span><div class="pol">${polShort(k.polarity)}</div></td>
       <td class="r">${valCell}</td><td class="achcell"><b class="num" style="color:var(--${rating(a).key==='na'?'muted':rating(a).key})">${a==null?'–':fmt(a,1)+'%'}</b>${track(a)}</td>
       <td class="r num">${a==null?'–':fmt(a*k.weight/100,1)}</td><td>${status}</td><td class="r" style="white-space:nowrap">${act}</td></tr>`}).join('');
   const ws=weightSum(owner.id),s=score(owner.id,m);
@@ -425,7 +443,7 @@ function pageTree(){
   const roots=top.flatMap(x=>kpisOf(x.id));
   const ups=wide?[]:roots.map(k=>k.parentId&&kpiById(k.parentId)).filter(Boolean);
   const html=`<div class="card"><div class="card-h"><div><h2>${tx('Penurunan KPI dari {0}',top.map(x=>esc(x.name)).join(', '))}</h2><p>${tx('Setiap KPI diturunkan ke bawahan. KPI bertanda "otomatis" menjumlahkan atau merata-ratakan realisasi KPI turunannya. Klik baris untuk buka/tutup.')}</p></div>
-  <div class="row" style="gap:12px;align-items:center;flex-wrap:wrap">${wideSel(u)}<div class="legend" style="margin:0"><span><i style="background:var(--r1)"></i>≥100%</span><span><i style="background:var(--r2)"></i>90–99%</span><span><i style="background:var(--r3)"></i>75–89%</span><span><i style="background:var(--r4)"></i>&lt;75%</span></div></div></div>
+  <div class="row" style="gap:12px;align-items:center;flex-wrap:wrap">${wideSel(u)}${legendHtml()}</div></div>
   ${ups.length?`<div class="small muted" style="margin-bottom:8px">${tx('KPI Anda mendukung: {0}',[...new Set(ups.map(p=>p.name+' ('+(userById(p.ownerId)?.name||'')+')'))].map(esc).join(', '))}</div>`:''}
   <div class="tree">${roots.length?roots.map(k=>node(k,0)).join(''):`<div class="empty">${tx('Belum ada KPI.')}</div>`}</div></div>`;
   return {eyebrow:tx('Cascading'),title:tx('Pohon KPI'),html};
@@ -462,7 +480,7 @@ function pageSmap(){
       <div class="sm-row">${os.map(card).join('')}${mg?`<button type="button" class="sm-add" data-act="obj-new" data-p="${p}" title="${tx('Tambah sasaran di {0}',tx(PERSP[p]))}" aria-label="${tx('Tambah sasaran di {0}',tx(PERSP[p]))}">${ico('plus')}</button>`:os.length?'':`<span class="sm-none">${tx('Belum ada sasaran')}</span>`}</div></section>`}).join('');
   const vis=S.vision||'';
   const vbox=vis||mg?`<div class="sm-vision"><div><span class="eyebrow">${tx('Visi')}</span><p dir="auto">${vis?esc(vis):`<span class="muted">${tx('Visi perusahaan belum diisi.')}</span>`}</p></div>${mg?`<button class="btn sm" data-act="vision-edit">${ico('edit')} ${tx('Ubah visi')}</button>`:''}</div>`:'';
-  const legend=`<div class="legend" style="margin:0"><span><i style="background:var(--r1)"></i>≥100%</span><span><i style="background:var(--r2)"></i>90–99%</span><span><i style="background:var(--r3)"></i>75–89%</span><span><i style="background:var(--r4)"></i>&lt;75%</span></div>`;
+  const legend=`${legendHtml()}`;
   const html=`<div class="card"><div class="card-h"><div><h2>${tx('Strategy Map {0}',esc(S.company))}</h2><p>${tx('Sasaran strategis per perspektif Balanced Scorecard. Panah menunjukkan sebab-akibat: sasaran di bawah mendukung sasaran di atasnya.')} ${tx('Warna menunjukkan rata-rata capaian KPI pengukurnya, {0}. Klik sasaran untuk melihat KPI-nya.',perLabel())}</p></div>
     <div class="row" style="gap:12px;align-items:center;flex-wrap:wrap">${legend}${mg?`<button class="btn primary" data-act="obj-new" data-p="fin">${ico('plus')} ${tx('Tambah sasaran')}</button>`:''}</div></div>
     ${vbox}
@@ -669,7 +687,9 @@ function achPer(k){const a=[];for(let i=P.from;i<=P.to;i++){const x=ach(k,i);if(
 /** Status pengisian KPI di bulan m: auto (otomatis dari KPI turunan), none (belum diisi), draft, submitted, approved, rejected. */
 function fillSt(k,m){if(k.rollup!=='manual')return 'auto';const e=entry(k.id,m);return !e||e.v===''||e.v==null?'none':(e.status||'draft')}
 const FILL=[['none',N_('Belum diisi')],['draft',N_('Draf')],['submitted',N_('Menunggu persetujuan')],['rejected',N_('Dikembalikan')],['approved',N_('Disetujui')],['auto',N_('Otomatis')]];
-const RATE=[['r1',N_('Melampaui (≥100)')],['r2',N_('Memenuhi (90–99)')],['r3',N_('Perlu perhatian (75–89)')],['r4',N_('Di bawah target (<75)')],['na',N_('Belum ada data')]];
+const RATE=[['r1',N_('Melampaui ({0})')],['r2',N_('Memenuhi ({0})')],['r3',N_('Perlu perhatian ({0})')],['r4',N_('Di bawah target ({0})')],['na',N_('Belum ada data')]];
+/** Label kategori dengan rentangnya, mis. "Memenuhi (90–99)". */
+const rateL=k=>{const r=RATE.find(x=>x[0]===k);return r?tx(r[1],band(k)):k};
 const fillPill=f=>`<span class="st ${f==='none'?'none':f}">${tx((FILL.find(x=>x[0]===f)||[0,f])[1])}</span>`;
 const pctCell=(a,cls='')=>`<td class="h num ${rating(a).key} ${cls}" data-x="${a==null?'':a.toFixed(1).replace('.',DEC())}">${a==null?'·':fmt(a,0)+'%'}</td>`;
 const ownerCell=o=>`<td data-x="${esc(o.name)}"><button type="button" class="linkbtn" data-act="person" data-id="${o.id}">${esc(o.name)}</button><span class="sub">${esc(o.dept||'')}</span></td>`;
@@ -719,8 +739,8 @@ function repScore(list){
   const cnt={r1:0,r2:0,r3:0,r4:0,na:0};list.forEach(p=>cnt[rating(avgPer(p.id)).key]++);
   const n=list.length||1;
   return `<div class="card"><div class="card-h"><div><h2>${tx('Sebaran penilaian')} · ${perLabel()}</h2><p>${tx('{0} orang',list.length)}${P.from!==P.to?' · '+tx('berdasarkan rata-rata skor periode ini'):''}</p></div></div>
-    <div class="stack">${['r1','r2','r3','r4','na'].map(k=>cnt[k]?`<i class="fill-${k}" style="width:${cnt[k]/n*100}%" title="${rating({r1:110,r2:95,r3:80,r4:50,na:null}[k]).label}: ${cnt[k]}"></i>`:'').join('')}</div>
-    <div class="legend">${RATE.map(([k,l])=>`<span><i class="fill-${k}"></i>${tx(l)}: <b>${cnt[k]}</b></span>`).join('')}</div></div>
+    <div class="stack">${['r1','r2','r3','r4','na'].map(k=>cnt[k]?`<i class="fill-${k}" style="width:${cnt[k]/n*100}%" title="${tx(RLAB[k])}: ${cnt[k]}"></i>`:'').join('')}</div>
+    <div class="legend">${RATE.map(([k])=>`<span><i class="fill-${k}"></i>${esc(rateL(k))}: <b>${cnt[k]}</b></span>`).join('')}</div></div>
   <div class="card"><div class="card-h"><div><h2>${tx('Skor bulanan {0}',perYears())}</h2><p>${tx('Klik nama untuk detail. Tombol salin menyalin tabel agar bisa ditempel ke Excel.')}</p></div><button class="btn" data-act="copy-report">${ico('copy')} ${tx('Salin tabel')}</button></div>
   <div class="tbl-wrap"><table class="heat"><thead><tr><th>${tx('Nama')}</th>${PM.map(a=>`<th class="c">${monS(a)}${multi?`<small>${yOf(a)}</small>`:''}</th>`).join('')}<th class="c avg">${tx('Rata-rata {0}',perLabel())}</th></tr></thead><tbody>
   ${list.map(p=>`<tr class="clickrow" data-act="person" data-id="${p.id}"><td><div class="pname">${av(p)}<div><b>${esc(p.name)}</b><span>${esc(p.dept)}</span></div></div></td>${PM.map(a=>{const s=score(p.id,a);return `<td class="h num ${rating(s).key}">${s==null?'·':fmt(s,0)}</td>`}).join('')}<td class="h num avg ${rating(avgPer(p.id)).key}"><b>${fs(avgPer(p.id))}</b></td></tr>`).join('')}
@@ -735,7 +755,7 @@ function statusData(list){
   items.forEach(x=>{x.a=achPer(x.k);x.r=rating(x.a).key;ca[x.r]++;x.f=fillSt(x.k,m);cf[x.f]++});
   const f=/^[af]:[a-z0-9]+$/.test(P.ksf||'')?P.ksf:'';
   let sel=null,selLabel='';
-  if(f){const [kind,val]=f.split(':');sel=items.filter(x=>kind==='a'?x.r===val:x.f===val);selLabel=tx(((kind==='a'?RATE:FILL).find(x=>x[0]===val)||[0,val])[1])}
+  if(f){const [kind,val]=f.split(':');sel=items.filter(x=>kind==='a'?x.r===val:x.f===val);selLabel=kind==='a'?rateL(val):tx((FILL.find(x=>x[0]===val)||[0,val])[1])}
   const groups=new Map();items.forEach(x=>{const g=x.p.dept||x.p.name;if(!groups.has(g))groups.set(g,[]);groups.get(g).push(x)});
   return {m,items,ca,cf,n:items.length,f,sel,selLabel,groups};
 }
@@ -745,7 +765,7 @@ function repStatus(list){
   const single=P.from===P.to;
   let html=`<div class="card" id="ks-rate"><div class="card-h"><div><h2>${tx('Status capaian KPI')} · ${perLabel()}</h2><p>${tx('{0} KPI',n)} · ${single?tx('capaian bulan ini'):tx('berdasarkan rata-rata capaian periode ini')} · ${tx('Klik angka untuk melihat daftar KPI-nya.')}</p></div></div>
     <div class="stack">${['r1','r2','r3','r4','na'].map(k=>ca[k]?`<i class="fill-${k}" style="width:${ca[k]/(n||1)*100}%"></i>`:'').join('')}</div>
-    <div class="ks-grid">${RATE.map(([k,l])=>tile('a:'+k,k,tx(l),ca[k])).join('')}</div></div>
+    <div class="ks-grid">${RATE.map(([k])=>tile('a:'+k,k,esc(rateL(k)),ca[k])).join('')}</div></div>
   <div class="card" id="ks-fill"><div class="card-h"><div><h2>${tx('Status pengisian')} · ${monY(m)}</h2><p>${tx('Realisasi bulan terakhir periode. KPI otomatis dihitung dari KPI turunannya, jadi tidak perlu diisi.')}</p></div></div>
     <div class="ks-grid">${FILL.map(([k,l])=>tile('f:'+k,'f-'+k,tx(l),cf[k])).join('')}</div></div>`;
   if(f){
@@ -756,7 +776,7 @@ function repStatus(list){
   }
   // Jumlah per unit
   html+=`<div class="card"><div class="card-h"><div><h2>${tx('Jumlah per unit')}</h2><p>${tx('Jumlah KPI tiap divisi atau unit menurut status capaian ({0}) dan status pengisian ({1}).',perLabel(),monY(m))}</p></div>${groups.size?copyBtn('#tb-unit'):''}</div>
-  ${groups.size?`<div class="tbl-wrap"><table id="tb-unit" class="ks-tbl"><thead><tr><th>${tx('Unit')}</th><th class="c">KPI</th>${RATE.map(([k])=>`<th class="c"><i class="dot fill-${k}"></i>${{r1:'≥100',r2:'90–99',r3:'75–89',r4:'<75',na:tx('Tanpa data')}[k]}</th>`).join('')}<th class="c sep">${tx('Belum diisi')}</th><th class="c">${tx('Menunggu')}</th><th class="c">${tx('Disetujui')}</th></tr></thead><tbody>
+  ${groups.size?`<div class="tbl-wrap"><table id="tb-unit" class="ks-tbl"><thead><tr><th>${tx('Unit')}</th><th class="c">KPI</th>${RATE.map(([k])=>`<th class="c"><i class="dot fill-${k}"></i>${k==='na'?tx('Tanpa data'):esc(band(k))}</th>`).join('')}<th class="c sep">${tx('Belum diisi')}</th><th class="c">${tx('Menunggu')}</th><th class="c">${tx('Disetujui')}</th></tr></thead><tbody>
   ${[...groups].map(([g,xs])=>{const c=k=>xs.filter(x=>x.r===k).length,cf2=k=>xs.filter(x=>x.f===k).length,z=v=>`<td class="c num${v?'':' zero'}">${v}</td>`;
     return `<tr><td><b>${esc(g)}</b></td><td class="c num">${xs.length}</td>${['r1','r2','r3','r4','na'].map(k=>z(c(k))).join('')}<td class="c num sep${cf2('none')?' warn':' zero'}">${cf2('none')}</td>${z(cf2('submitted'))}${z(cf2('approved'))}</tr>`}).join('')}
   </tbody><tfoot><tr><td>${tx('Total')}</td><td class="c num">${n}</td>${['r1','r2','r3','r4','na'].map(k=>`<td class="c num">${ca[k]}</td>`).join('')}<td class="c num sep">${cf.none}</td><td class="c num">${cf.submitted}</td><td class="c num">${cf.approved}</td></tr></tfoot></table></div>`:`<div class="empty">${tx('Belum ada KPI.')}</div>`}</div>`;
@@ -856,20 +876,20 @@ function repDoc(){
   if(tab==='score'){
     const PM=perMonths(),multi=yOf(P.from)!==yOf(P.to),c={r1:0,r2:0,r3:0,r4:0,na:0};list.forEach(p=>c[rating(avgPer(p.id)).key]++);
     S2.push({title:tx('Sebaran penilaian')+' · '+perLabel(),note:tx('{0} orang',list.length)+(P.from!==P.to?' · '+tx('berdasarkan rata-rata skor periode ini'):''),narrow:true,
-      cols:countCols(tx('Penilaian')),rows:RATE.map(([k,l])=>({cells:[{t:tx(l),dot:k},cnt(c[k]),share(c[k],list.length)]}))});
+      cols:countCols(tx('Penilaian')),rows:RATE.map(([k])=>({cells:[{t:rateL(k),dot:k},cnt(c[k]),share(c[k],list.length)]}))});
     S2.push({title:tx('Skor bulanan {0}',perYears()),empty:tx('Belum ada anggota.'),
       cols:[{h:tx('Nama')},{h:tx('Jabatan'),pdf:false},{h:tx('Unit'),pdf:false},...PM.map(a=>({h:monS(a)+(multi?' '+yOf(a):''),hx:monS(a)+' '+yOf(a),al:'c'})),{h:tx('Rata-rata {0}',perLabel()),al:'c'}],
       rows:list.map(p=>{const av2=avgPer(p.id);return {cells:[owner(p),p.title||'',p.dept||'',...PM.map(a=>{const v=score(p.id,a);return {t:v==null?'·':fmt(v,0),x:raw(v),heat:rating(v).key}}),{t:fs(av2),x:raw(av2),heat:rating(av2).key,b:true}]}})});
   }else if(tab==='status'){
     const d=statusData(list),n=d.n,m=d.m;
     S2.push({title:tx('Status capaian KPI')+' · '+perLabel(),note:tx('{0} KPI',n)+' · '+(P.from===P.to?tx('capaian bulan ini'):tx('berdasarkan rata-rata capaian periode ini')),narrow:true,
-      cols:countCols(tx('Status')),rows:RATE.map(([k,l])=>({cells:[{t:tx(l),dot:k},cnt(d.ca[k]),share(d.ca[k],n)]}))});
+      cols:countCols(tx('Status')),rows:RATE.map(([k])=>({cells:[{t:rateL(k),dot:k},cnt(d.ca[k]),share(d.ca[k],n)]}))});
     S2.push({title:tx('Status pengisian')+' · '+monY(m),note:tx('Realisasi bulan terakhir periode. KPI otomatis dihitung dari KPI turunannya, jadi tidak perlu diisi.'),narrow:true,
       cols:countCols(tx('Status')),rows:FILL.map(([k])=>({cells:[fill(k),cnt(d.cf[k]),share(d.cf[k],n)]}))});
     if(d.sel)S2.push({title:tx('Daftar KPI')+' · '+d.selLabel,note:tx('{0} KPI',d.sel.length),empty:tx('Tidak ada KPI dengan status ini.'),
       cols:[{h:'KPI',wrap:true},{h:tx('Pemilik')},{h:tx('Unit'),pdf:false},{h:tx('Target / bln'),al:'r'},{h:tx('Satuan'),pdf:false},{h:tx('Realisasi {0}',monS(m)),al:'r'},{h:tx('Rata-rata capaian'),al:'c'},{h:tx('Status {0}',monS(m))}],
       rows:d.sel.map(({k,p,a,f:st})=>({cells:[k.name,owner(p),p.dept||'',target(k),k.unit||'',real(k,m),pct(a),fill(st)]}))});
-    const rk=['r1','r2','r3','r4','na'],gl={r1:'≥100',r2:'90–99',r3:'75–89',r4:'<75',na:tx('Tanpa data')};
+    const rk=['r1','r2','r3','r4','na'],gl={r1:band('r1'),r2:band('r2'),r3:band('r3'),r4:band('r4'),na:tx('Tanpa data')};
     S2.push({title:tx('Jumlah per unit'),note:tx('Jumlah KPI tiap divisi atau unit menurut status capaian ({0}) dan status pengisian ({1}).',perLabel(),monY(m)),empty:tx('Belum ada KPI.'),
       cols:[{h:tx('Unit'),wrap:true},{h:'KPI',al:'c'},...rk.map(k=>({h:gl[k],al:'c'})),{h:tx('Belum diisi'),al:'c'},{h:tx('Menunggu'),al:'c'},{h:tx('Disetujui'),al:'c'}],
       rows:[...[...d.groups].map(([g,xs])=>({cells:[{t:g,b:true},cnt(xs.length),...rk.map(k=>cnt(xs.filter(x=>x.r===k).length)),...['none','submitted','approved'].map(k=>{const v=xs.filter(x=>x.f===k).length;return Object.assign(cnt(v),k==='none'&&v?{c:FILLC.none,b:true}:{})})]})),
@@ -948,11 +968,17 @@ function pageSettings(){
     <label class="field">${tx('Tahun penilaian')}<input id="set-year" type="number" min="2000" max="2100" value="${S.year}"><span class="hint">${tx('Mengubah tahun akan menampilkan periode tahun tersebut.')}</span></label>
     ${S.demoMode?`<label class="field" style="justify-content:flex-end"><span style="display:flex;gap:8px;align-items:center;font-weight:600;color:var(--fg)"><input type="checkbox" id="set-demo" checked style="width:18px;height:18px;accent-color:var(--accent)">${tx('Tampilkan akun contoh di halaman masuk')}</span><span class="hint">${tx('Matikan sebelum aplikasi dipakai sungguhan.')}</span></label>`:''}</div>
     <div class="actions-bar"><button class="btn primary" data-act="set-save">${tx('Simpan')}</button></div>
-    <div class="small muted" style="margin-top:10px">${tx('Rumus capaian: KPI ↑ = realisasi ÷ target × 100%. KPI ↓ = target ÷ realisasi × 100%. Skor orang = rata-rata tertimbang capaian dengan bobot KPI.')} ${tx('Kategori: ≥100 Melampaui, 90–99 Memenuhi, 75–89 Perlu Perhatian, <75 Di Bawah Target.')}</div></div>
+    ${scoringInfo()}</div>
   <div class="card"><div class="card-h"><div><h2>${tx('Cadangan data')}</h2><p>${tx('Data tersimpan di database server. Unduh salinan sewaktu-waktu, dan gunakan juga fasilitas cadangan database di panel hosting Anda.')}</p></div></div>
     <div class="actions-bar"><a class="btn" href="api.php?action=export" download>${ico('copy')} ${tx('Unduh cadangan (JSON)')}</a></div></div>`;
   return {eyebrow:esc(u.name),title:tx('Pengaturan'),html,noPeriod:true};
 }
+
+/** Ringkasan rumus capaian dan kategori yang berlaku (diatur sysAdmin di menu Penilaian KPI). */
+function scoringInfo(){const pols=['max','min','stab','bin'];
+  return `<div class="sc-info small muted"><b>${tx('Rumus capaian (diatur sysAdmin di menu Penilaian KPI)')}</b><ul>${pols.map(p=>`<li><span class="nowrap">${tx(POL_OPT[p])}</span>: ${polRule(p)}</li>`).join('')}</ul>
+    <p>${tx('Capaian per KPI dibatasi {0}–{1}%. Skor orang = rata-rata tertimbang capaian dengan bobot KPI.',fmt(SC.floor),fmt(S.cap))}</p>
+    <p>${tx('Kategori: {0} Melampaui, {1} Memenuhi, {2} Perlu Perhatian, {3} Di Bawah Target.',...['r1','r2','r3','r4'].map(k=>esc(band(k))))}</p></div>`}
 
 /* ===== Modal ===== */
 function openModal(html){$('#modal').innerHTML=`<div class="modal-bg" data-act="modal-bg"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`;const f=$('#modal input,#modal select');if(f)f.focus()}
@@ -965,7 +991,7 @@ function kpiForm(k,ownerId){
   <label class="field">${tx('Nama KPI')}<input id="f-name" value="${esc(k.name)}" placeholder="${tx('mis. Penjualan Individu')}"></label>
   <label class="field">${tx('Diturunkan dari KPI atasan')}${sup?` (${esc(sup.name)})`:''}<select id="f-parent" ${sup?'':'disabled'}><option value="">— ${tx('Tidak terhubung')} —</option>${pk.map(p=>`<option value="${p.id}" ${p.id===k.parentId?'selected':''}>${esc(p.name)}</option>`).join('')}</select><span class="hint">${tx('Menghubungkan KPI ini ke KPI atasan agar terlihat di Pohon KPI dan bisa diakumulasi.')}</span></label>
   <div class="grid2"><label class="field">${tx('Perspektif')}<select id="f-persp">${Object.entries(PERSP).map(([a,b])=>`<option value="${a}" ${a===k.persp?'selected':''}>${tx(b)}</option>`).join('')}</select></label>
-  <label class="field">${tx('Arah penilaian')}<select id="f-pol"><option value="max" ${k.polarity==='max'?'selected':''}>${tx('↑ Makin tinggi makin baik')}</option><option value="min" ${k.polarity==='min'?'selected':''}>${tx('↓ Makin rendah makin baik')}</option></select></label>
+  <label class="field">${tx('Arah penilaian')}<select id="f-pol">${Object.entries(POL_OPT).map(([v,l])=>`<option value="${v}" ${k.polarity===v?'selected':''}>${tx(l)}</option>`).join('')}</select><span class="hint" id="f-pol-hint">${polRule(k.polarity||'max')}</span></label>
   <label class="field">${tx('Target per bulan')}<input id="f-target" type="number" step="any" value="${k.target}"></label>
   <label class="field">${tx('Satuan')}<input id="f-unit" value="${esc(k.unit)}" placeholder="${tx('mis. Rp juta, %, unit')}" list="units"><datalist id="units">${UNIT_SUGGEST.map(x=>`<option value="${esc(tx(x))}">`).join('')}</datalist></label>
   <label class="field">${tx('Bobot (%)')}<input id="f-weight" type="number" min="0" max="100" value="${k.weight}"><span class="hint">${tx('Bobot KPI lain: {0}%. Sisa: {1}%.',used,100-used)}</span></label>
@@ -1146,7 +1172,8 @@ const A={
     navigator.clipboard?.writeText(rows).then(()=>toast(tx('Tabel disalin. Tempel di Excel dengan Ctrl+V')),()=>toast(tx('Browser menolak menyalin. Coba lagi.')))},
 };
 document.addEventListener('click',e=>{if(PP&&!e.target.closest('.period'))ppClose();if(!e.target.closest('.dl'))dlClose(false);const el=e.target.closest('[data-act]');if(!el)return;const f=A[el.dataset.act];if(f)f(el,e)});
-document.addEventListener('change',e=>{if(e.target.id==='ist'||e.target.id==='iobj'){P[e.target.id]=e.target.value;render();const r=$('#'+e.target.id);if(r)r.focus();return}
+document.addEventListener('change',e=>{if(e.target.id==='f-pol'){const h=$('#f-pol-hint');if(h)h.textContent=polRule(e.target.value);return}
+  if(e.target.id==='ist'||e.target.id==='iobj'){P[e.target.id]=e.target.value;render();const r=$('#'+e.target.id);if(r)r.focus();return}
   if(e.target.id==='i-status'||e.target.id==='ip-status'){if(e.target.value==='done')['#i-prog','#ip-prog','#ip-range'].forEach(s=>{const x=$(s);if(x)x.value=100});return}
   if(e.target.name==='o-kpi'){const n=$('#o-kn');if(n)n.textContent=tx('{0} KPI dipilih',$$('#modal input[name="o-kpi"]:checked').length);return}
   if((e.target.name==='o-cause'||e.target.name==='o-effect')&&e.target.checked){const other=$(`#modal input[name="${e.target.name==='o-cause'?'o-effect':'o-cause'}"][value="${e.target.value}"]`);if(other)other.checked=false;return}

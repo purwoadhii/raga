@@ -30,7 +30,7 @@ Semua akun admin yang aktif bisa masuk ke kedua halaman, apa pun perannya. Isi m
 
 | Halaman | Menu |
 | --- | --- |
-| **sysAdmin** | Ringkasan, Anggota dengan submenu Aktif dan Tidak aktif (tambah, ubah, atur role, nonaktifkan, hapus, ganti password, ganti password semua anggota sekaligus, buka kunci login), Pengaturan aplikasi, Tampilan, Akun admin, Catatan aktivitas |
+| **sysAdmin** | Ringkasan, Anggota dengan submenu Aktif dan Tidak aktif (tambah, ubah, atur role, nonaktifkan, hapus, ganti password, ganti password semua anggota sekaligus, buka kunci login), Pengaturan aplikasi, Penilaian KPI (ambang kategori dan rumus capaian), Tampilan, Akun admin, Catatan aktivitas |
 | **infraAdmin** | Status server (PHP, database, HTTPS, izin file, ruang disk), Cadangan database (.sql), Mode pemeliharaan, Catatan aktivitas dan pembersihannya |
 
 **Akun admin bawaan.** Saat aplikasi disiapkan, dua akun dibuat otomatis:
@@ -124,7 +124,7 @@ Sebelum dipakai sungguhan, ganti semua password dan matikan tampilan akun contoh
 ## Fitur
 
 - **KPI berjenjang.** Setiap KPI dapat dihubungkan ke KPI atasan. Realisasi atasan bisa dihitung otomatis sebagai jumlah atau rata-rata KPI bawahannya.
-- **Bobot dan skor.** Tiap KPI punya bobot, target bulanan, dan arah penilaian (makin tinggi atau makin rendah makin baik). Capaian per KPI dibatasi maksimal 120 persen, dan batas ini dapat diubah CEO.
+- **Bobot dan skor.** Tiap KPI punya bobot, target bulanan, dan arah penilaian: makin tinggi makin baik, makin rendah makin baik, stabil (tepat target), atau ya/tidak. Ambang kategori, rumus capaian, dan batas capaian (bawaan maksimal 120 persen) diatur di sysAdmin. Lihat [Penilaian KPI](#penilaian-kpi).
 - **Alur persetujuan.** Staf mengisi lalu mengajukan realisasi. Atasan langsung menyetujui atau mengembalikan dengan catatan. Realisasi yang sudah disetujui tidak bisa diubah sendiri oleh staf.
 - **Dashboard per level**, **Pohon KPI**, **Struktur Organisasi**, dan **Laporan** skor bulanan yang bisa disalin ke Excel.
 - **8 bahasa tampilan**: Indonesia, Mandarin, Jepang, Arab, Inggris, Prancis, Jerman, dan Spanyol. Lihat [Bahasa](#bahasa).
@@ -132,6 +132,7 @@ Sebelum dipakai sungguhan, ganti semua password dan matikan tampilan akun contoh
 - **Laporan dengan empat tab.** Lihat [Laporan](#laporan).
 - **Strategy Map** (peta strategi Balanced Scorecard). Lihat [Strategy Map](#strategy-map).
 - **Inisiatif strategis** yang terhubung ke KPI. Lihat [Inisiatif](#inisiatif).
+- **Penilaian KPI** yang bisa diatur: ambang kategori dan rumus capaian. Lihat [Penilaian KPI](#penilaian-kpi).
 
 ### Laporan
 
@@ -146,7 +147,7 @@ Saat filter level diisi **Division Head**, **Unit Head**, atau **Staff**, muncul
 | Tab | Isi |
 | --- | --- |
 | Skor anggota | Sebaran penilaian anggota dan tabel skor bulanan (seperti sebelumnya) |
-| Status KPI | Jumlah KPI per status capaian (≥100, 90–99, 75–89, <75, belum ada data; rata-rata periode) dan per status pengisian bulan terakhir periode (belum diisi, draf, menunggu persetujuan, dikembalikan, disetujui, otomatis). Klik angka untuk melihat daftar KPI-nya. Ada juga tabel jumlah per divisi atau unit |
+| Status KPI | Jumlah KPI per status capaian (bawaan ≥100, 90–99, 75–89, <75, mengikuti [Penilaian KPI](#penilaian-kpi), serta belum ada data; rata-rata periode) dan per status pengisian bulan terakhir periode (belum diisi, draf, menunggu persetujuan, dikembalikan, disetujui, otomatis). Klik angka untuk melihat daftar KPI-nya. Ada juga tabel jumlah per divisi atau unit |
 | Drilldown KPI | Tabel KPI teratas yang bisa dibuka satu per satu (atau **Buka semua**) sampai KPI staf, dengan target, realisasi, capaian, rata-rata periode, dan status. KPI yang belum dihubungkan ke KPI atasan dikumpulkan di bagian bawah |
 | KPI kosong | KPI yang realisasinya belum diisi: jumlah dan daftar bulan kosong, serta bulan terakhir diisi. Bisa memeriksa seluruh periode atau hanya bulan terakhir. Bulan yang belum berjalan dan KPI otomatis tidak dihitung |
 
@@ -215,6 +216,42 @@ Siapa yang bisa apa:
 - **PIC** bisa memperbarui status, progres, dan catatan progres inisiatifnya sendiri lewat tombol **Perbarui progres**.
 
 Data contoh sudah berisi 6 inisiatif. Pemasangan lama mendapat tabel baru secara otomatis saat halaman pertama kali dibuka setelah pembaruan, dan bila memakai data contoh, contoh inisiatif ikut ditambahkan.
+
+### Penilaian KPI
+
+Menu **Penilaian KPI** di `/sysAdmin` mengatur cara capaian KPI dihitung dan diberi warna. Pengaturannya berlaku untuk semua anggota, semua halaman, laporan, dan unduhan CSV/PDF.
+
+**KPI Threshold (ambang kategori).** Tiga angka batas menentukan empat kategori:
+
+| Kategori | Bawaan |
+| --- | --- |
+| Melampaui | capaian ≥ 100 |
+| Memenuhi | 90–99 |
+| Perlu perhatian | 75–89 |
+| Di bawah target | < 75 |
+
+Angkanya bisa diubah, misalnya 110 / 100 / 80. Batas harus bilangan bulat dan makin kecil dari atas ke bawah. Tombol **Pakai bawaan** mengembalikan 100 / 90 / 75. Ambang yang sama dipakai untuk warna capaian KPI, skor anggota, tab Status KPI, kotak di Beranda, dan keterangan warna.
+
+**KPI Performance (rumus capaian).** Capaian setiap KPI dihitung per bulan dari realisasi dan target, sesuai **Arah penilaian** yang dipilih di formulir KPI:
+
+| Arah penilaian | Rumus | Contoh |
+| --- | --- | --- |
+| ↑ Positif: makin tinggi makin baik | (Realisasi ÷ Target) × 100 | Target 200, realisasi 180: capaian 90% |
+| ↓ Negatif: makin rendah makin baik | Pilih salah satu di sysAdmin: (Target ÷ Realisasi) × 100 (bawaan), atau (2 − Realisasi ÷ Target) × 100 | Target 5, realisasi 6: 83,3% dengan rumus pertama, 80% dengan rumus kedua |
+| ◎ Stabil: tepat target | 100 selama realisasi masih dalam toleransi ± X% dari target (bawaan 5%). Di luar toleransi: 100 − (selisih dalam % − toleransi) | Toleransi 5%, target 100: realisasi 103 capaian 100%, realisasi 110 capaian 95% |
+| ✓ Ya/Tidak | 100 bila realisasi ≥ target, selain itu 0 | Laporan terkirim tepat waktu: target 1, realisasi 1 atau 0 |
+
+**Batas capaian.** Capaian per KPI dibatasi:
+
+- **Maksimum** (bawaan 120%): capaian di atas angka ini tidak menambah skor. Angka ini tidak boleh lebih kecil dari ambang Melampaui.
+- **Minimum** (bawaan 0%): capaian di bawah angka ini dihitung sama dengan angka ini.
+
+Skor anggota tetap rata-rata capaian KPI-nya yang ditimbang dengan bobot KPI.
+
+Catatan:
+
+- Batas capaian maksimum dulu ada di **Pengaturan aplikasi** sysAdmin dan sekarang pindah ke menu ini. CEO masih bisa mengubahnya dari halaman **Pengaturan** di aplikasi, dan halaman itu juga menampilkan ringkasan rumus dan ambang yang berlaku.
+- KPI lama tetap memakai arah penilaian yang sudah dipilih. Bila tidak ada yang diubah, hasil perhitungan sama seperti sebelumnya.
 
 ### Memilih periode
 

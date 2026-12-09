@@ -259,24 +259,40 @@ try {
                 case 'settings_save': {
                     $need('sysadmin');
                     $company = in_str($_POST, 'company', 120);
-                    $cap     = in_num($_POST, 'cap', 120.0);
                     $year    = (int)in_num($_POST, 'year', (float)kpi_year());
                     if ($company === '') {
                         throw new KpiApiError('Nama perusahaan wajib diisi.');
-                    }
-                    if ($cap < 100 || $cap > 200) {
-                        throw new KpiApiError('Batas capaian harus antara 100 dan 200 persen.');
                     }
                     if ($year < 2000 || $year > 2100) {
                         throw new KpiApiError('Tahun tidak valid.');
                     }
                     kpi_set_setting('company', $company);
-                    kpi_set_setting('cap', $cap);
                     kpi_set_setting('year', $year);
                     kpi_set_setting('demo_mode', !empty($_POST['demo_mode']) ? '1' : '0');
                     kpi_admin_log($admin, 'settings_save', '');
                     adm_flash('ok', kpi_t('Pengaturan aplikasi sudah disimpan.'));
                     adm_go('p=pengaturan');
+                    break;
+                }
+                case 'scoring_th_save': {
+                    // Penilaian KPI: ambang kategori capaian (KPI Threshold).
+                    $need('sysadmin');
+                    $in = !empty($_POST['reset'])
+                        ? ['th_r1' => KPI_THRESHOLDS_DEFAULT[0], 'th_r2' => KPI_THRESHOLDS_DEFAULT[1], 'th_r3' => KPI_THRESHOLDS_DEFAULT[2]]
+                        : $_POST;
+                    kpi_scoring_save_thresholds($in);
+                    kpi_admin_log($admin, 'penilaian_ubah', 'ambang');
+                    adm_flash('ok', kpi_t('Ambang batas KPI sudah disimpan.'));
+                    adm_go('p=penilaian');
+                    break;
+                }
+                case 'scoring_formula_save': {
+                    // Penilaian KPI: rumus capaian (KPI Performance) dan batas capaian.
+                    $need('sysadmin');
+                    kpi_scoring_save_formula($_POST);
+                    kpi_admin_log($admin, 'penilaian_ubah', 'rumus');
+                    adm_flash('ok', kpi_t('Rumus capaian KPI sudah disimpan.'));
+                    adm_go('p=penilaian');
                     break;
                 }
                 case 'ui_theme_save': {
@@ -520,6 +536,7 @@ try {
         case 'ringkasan':    $body = adm_view_overview($ctx); break;
         case 'anggota':      $body = adm_view_users($ctx); break;
         case 'pengaturan':   $body = adm_view_settings($ctx); break;
+        case 'penilaian':    $body = adm_view_scoring($ctx); break;
         case 'tampilan':     $body = adm_view_appearance($ctx); break;
         case 'admin':        $body = adm_view_admins($ctx); break;
         case 'status':       $body = adm_view_status($ctx); break;
