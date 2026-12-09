@@ -26,6 +26,14 @@ const ADM_ACTION_NAMES = [
     'buka_kunci'           => 'Membuka kunci login',
     'change_password'      => 'Mengganti password',
     'settings_save'        => 'Mengubah pengaturan',
+    'penilaian_ubah'       => 'Mengubah penilaian KPI',
+    'obj_save'             => 'Menyimpan sasaran strategis',
+    'obj_delete'           => 'Menghapus sasaran strategis',
+    'obj_move'             => 'Menggeser sasaran strategis',
+    'vision_save'          => 'Mengubah visi',
+    'ini_save'             => 'Menyimpan inisiatif',
+    'ini_progress'         => 'Memperbarui progres inisiatif',
+    'ini_delete'           => 'Menghapus inisiatif',
     'tampilan_ubah'        => 'Mengubah tampilan',
     'admin_awal'           => 'Membuat admin pertama',
     'admin_login'          => 'Admin masuk',
@@ -638,12 +646,98 @@ function adm_view_settings(array $ctx): string
         . adm_input(kpi_t('Nama perusahaan'), 'company', $val('company', kpi_setting('company', '')), ['required' => true, 'maxlength' => 120])
         . adm_input(kpi_t('Tahun KPI'), 'year', $val('year', kpi_setting('year', date('Y'))), ['type' => 'number', 'min' => 2000, 'max' => 2100, 'required' => true,
             'hint' => kpi_t('Tahun yang sedang diisi dan dinilai.')])
-        . adm_input(kpi_t('Batas capaian per KPI (persen)'), 'cap', $val('cap', (float)kpi_setting('cap', 120)), ['type' => 'number', 'min' => 100, 'max' => 200, 'step' => 1, 'required' => true,
-            'hint' => kpi_t('Capaian di atas angka ini tidak menambah skor. Bawaan 120.')])
         . '</div>'
+        . '<p class="hint">' . hx('Batas capaian, rumus capaian, dan ambang kategori KPI diatur di menu {0}.', '<a href="' . ADM_SELF . '?p=penilaian">' . ht('Penilaian KPI') . '</a>') . '</p>'
         . '<label class="check"><input type="checkbox" name="demo_mode" value="1"' . ($demo ? ' checked' : '') . '>'
         . '<span><b>' . ht('Tampilkan akun contoh di halaman login') . '</b><small>' . ht('Matikan sebelum aplikasi dipakai sungguhan.') . '</small></span></label>'
         . '<div class="actions"><button class="btn primary" type="submit">' . ht('Simpan pengaturan') . '</button></div></form>';
+}
+
+/* ---------- sysAdmin: Penilaian KPI ---------- */
+
+/** Teks rentang tiap kategori capaian dari ambang batas, mis. ['r1' => '≥ 100%', 'r2' => '90% – < 100%', ...]. */
+function adm_band_ranges(array $th): array
+{
+    $p = fn($v) => kpi_num((float)$v) . '%';
+    return [
+        'r1' => '≥ ' . $p($th[0]),
+        'r2' => $p($th[1]) . ' – < ' . $p($th[0]),
+        'r3' => $p($th[2]) . ' – < ' . $p($th[1]),
+        'r4' => '< ' . $p($th[2]),
+    ];
+}
+
+/** Halaman Penilaian KPI: ambang kategori (KPI Threshold) dan rumus capaian (KPI Performance). */
+function adm_view_scoring(array $ctx): string
+{
+    $csrf  = $ctx['csrf'];
+    $old   = $ctx['old'];
+    $sc    = kpi_scoring();
+    $cap   = (float)kpi_setting('cap', 120);
+    $val   = fn(string $k, $def) => $old[$k] ?? $def;
+    $back  = '<input type="hidden" name="_back" value="penilaian">';
+    $names = ['r1' => 'Melampaui Target', 'r2' => 'Memenuhi Target', 'r3' => 'Perlu Perhatian', 'r4' => 'Di Bawah Target'];
+    $range = adm_band_ranges($sc['th']);
+    $th    = fn(string $k, int $i, string $hint) => '<label class="field th ' . $k . '"><span><i class="dot ' . $k . '"></i>' . ht('{0}, mulai dari (%)', kpi_t($names[$k])) . '</span>'
+        . '<input type="number" name="th_' . $k . '" min="1" max="200" step="1" required inputmode="numeric" value="' . h($val('th_' . $k, $sc['th'][$i])) . '">'
+        . '<span class="hint">' . h($hint) . '</span></label>';
+    $bands = '';
+    foreach ($names as $k => $label) {
+        $bands .= '<div class="band ' . $k . '"><b>' . ht($label) . '</b><span class="num">' . h($range[$k]) . '</span></div>';
+    }
+
+    $html = '<div class="toolbar"><p class="lead">' . ht('Atur cara aplikasi menghitung capaian KPI dan kategori warnanya. Berlaku untuk semua anggota, semua halaman, laporan, dan unduhan.') . '</p>'
+        . '<a class="btn" href="index.php" target="_blank" rel="noopener">' . ht('Buka aplikasi KPI') . '</a></div>'
+
+        // KPI Threshold
+        . '<form class="card form" id="sc-th" method="post" action="' . ADM_SELF . '">' . adm_csrf_field($csrf)
+        . '<input type="hidden" name="_act" value="scoring_th_save">' . $back
+        . '<div><h2>' . ht('KPI Threshold (ambang kategori)') . '</h2><p class="muted">' . ht('Batas persen capaian untuk tiap kategori. Dipakai untuk warna dan label capaian KPI maupun skor anggota.') . '</p></div>'
+        . '<div class="th-grid">'
+        . $th('r1', 0, kpi_t('Umumnya 100: target tercapai atau lebih.'))
+        . $th('r2', 1, kpi_t('Umumnya 90.'))
+        . $th('r3', 2, kpi_t('Umumnya 75. Di bawah angka ini masuk Di Bawah Target.'))
+        . '</div>'
+        . '<div><h3 class="sub-h">' . ht('Kategori yang berlaku sekarang') . '</h3><div class="bands">' . $bands . '</div></div>'
+        . '<div class="actions"><button class="btn primary" type="submit">' . ht('Simpan ambang batas') . '</button>'
+        . '<button class="btn" type="submit" name="reset" value="1">' . ht('Pakai bawaan ({0})', implode(' / ', KPI_THRESHOLDS_DEFAULT)) . '</button></div></form>'
+
+        // KPI Performance
+        . '<form class="card form" id="sc-formula" method="post" action="' . ADM_SELF . '">' . adm_csrf_field($csrf)
+        . '<input type="hidden" name="_act" value="scoring_formula_save">' . $back
+        . '<div><h2>' . ht('KPI Performance (rumus capaian)') . '</h2><p class="muted">' . ht('Capaian setiap KPI dihitung per bulan dari realisasi dan target. Polaritas dipilih per KPI di formulir KPI, pada pilihan Arah penilaian.') . '</p></div>'
+        . '<div class="formula"><h3>' . ht('↑ Positif: makin tinggi makin baik') . '</h3>'
+        . '<p><code>' . ht('(Realisasi ÷ Target) × 100') . '</code></p><p class="hint">' . ht('Contoh: target 200, realisasi 180, capaian 90%.') . '</p></div>'
+        . '<fieldset class="formula"><legend><h3>' . ht('↓ Negatif: makin rendah makin baik') . '</h3></legend>'
+        . '<div class="opts">'
+        . adm_formula_opt('f_min', 'inverse', $val('f_min', $sc['fMin']), kpi_t('(Target ÷ Realisasi) × 100'),
+            kpi_t('Bawaan. Contoh: target 5, realisasi 6, capaian 83,3%. Realisasi 0 dihitung capaian maksimum.'))
+        . adm_formula_opt('f_min', 'diff', $val('f_min', $sc['fMin']), kpi_t('(2 − Realisasi ÷ Target) × 100'),
+            kpi_t('Turun lurus: setiap 1% di atas target mengurangi capaian 1%. Contoh: target 5, realisasi 6, capaian 80%.'))
+        . '</div></fieldset>'
+        . '<div class="formula"><h3>' . ht('◎ Stabil: tepat target') . '</h3>'
+        . '<p><code>' . ht('100 − (selisih dari target dalam % − toleransi)') . '</code></p>'
+        . '<p class="hint">' . ht('Capaian 100% selama realisasi masih dalam toleransi. Contoh dengan toleransi 5%: target 100, realisasi 103, capaian 100%. Realisasi 110, capaian 95%.') . '</p>'
+        . '<div class="grid2">' . adm_input(kpi_t('Toleransi (± %)'), 'stab_tol', $val('stab_tol', $sc['stabTol']), ['type' => 'number', 'min' => 0, 'max' => 50, 'step' => 'any', 'required' => true, 'inputmode' => 'decimal']) . '</div></div>'
+        . '<div class="formula"><h3>' . ht('✓ Ya/Tidak') . '</h3>'
+        . '<p><code>' . ht('Realisasi ≥ Target: 100, selain itu 0') . '</code></p>'
+        . '<p class="hint">' . ht('Untuk KPI yang hanya tercapai atau tidak, misalnya laporan terkirim tepat waktu: target 1, realisasi 1 atau 0.') . '</p></div>'
+        . '<div class="formula"><h3>' . ht('Batas capaian') . '</h3><div class="grid2">'
+        . adm_input(kpi_t('Capaian maksimum per KPI (%)'), 'cap', $val('cap', $cap), ['type' => 'number', 'min' => 100, 'max' => 200, 'step' => 1, 'required' => true,
+            'hint' => kpi_t('Capaian di atas angka ini tidak menambah skor. Bawaan 120.')])
+        . adm_input(kpi_t('Capaian minimum per KPI (%)'), 'floor', $val('floor', $sc['floor']), ['type' => 'number', 'min' => 0, 'max' => 90, 'step' => 'any', 'required' => true,
+            'hint' => kpi_t('Capaian di bawah angka ini dihitung sama dengan angka ini. Bawaan 0.')])
+        . '</div></div>'
+        . '<p class="hint">' . ht('Skor anggota = rata-rata capaian KPI-nya, ditimbang dengan bobot KPI.') . '</p>'
+        . '<div class="actions"><button class="btn primary" type="submit">' . ht('Simpan rumus') . '</button></div></form>';
+    return $html;
+}
+
+/** Satu pilihan rumus (radio) dengan keterangan. */
+function adm_formula_opt(string $name, string $value, string $current, string $formula, string $note): string
+{
+    return '<label class="check"><input type="radio" name="' . h($name) . '" value="' . h($value) . '"' . ($value === $current ? ' checked' : '') . '>'
+        . '<span><b><code>' . h($formula) . '</code></b><small>' . h($note) . '</small></span></label>';
 }
 
 /* ---------- sysAdmin: Tampilan ---------- */

@@ -568,3 +568,7 @@ button.tile.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accen
   .ini-tbl td:nth-child(5){grid-area:g}
   .ini-tbl td:nth-child(6){grid-area:k;justify-self:end;align-self:center}
 }
+/* Ringkasan rumus capaian di Pengaturan */
+.sc-info{margin-top:12px;line-height:1.5}
+.sc-info ul{margin:6px 0;padding-inline-start:18px}
+.sc-info p{margin:4px 0 0}

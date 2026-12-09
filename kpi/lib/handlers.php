@@ -96,6 +96,84 @@ function kpi_year(): int
     return (int)kpi_setting('year', (int)date('Y'));
 }
 
+/** Polaritas KPI: positif (max), negatif (min), stabil / tepat target (stab), ya/tidak (bin). */
+const KPI_POLARITIES = ['max', 'min', 'stab', 'bin'];
+/** Ambang bawaan kategori Melampaui, Memenuhi, dan Perlu Perhatian (persen capaian). */
+const KPI_THRESHOLDS_DEFAULT = [100, 90, 75];
+/** Rumus KPI negatif: (Target / Realisasi) x 100, atau (2 - Realisasi / Target) x 100. */
+const KPI_MIN_FORMULAS = ['inverse', 'diff'];
+
+/**
+ * Aturan penilaian dari sysAdmin > Penilaian KPI: ambang kategori (th), rumus KPI negatif (fMin),
+ * toleransi KPI stabil dalam persen (stabTol), dan batas bawah capaian (floor). Batas atas = setting cap.
+ */
+function kpi_scoring(): array
+{
+    $th = [(int)kpi_setting('th_r1', KPI_THRESHOLDS_DEFAULT[0]), (int)kpi_setting('th_r2', KPI_THRESHOLDS_DEFAULT[1]),
+           (int)kpi_setting('th_r3', KPI_THRESHOLDS_DEFAULT[2])];
+    if (!($th[0] > $th[1] && $th[1] > $th[2] && $th[2] >= 1)) {
+        $th = KPI_THRESHOLDS_DEFAULT;
+    }
+    $fMin = (string)kpi_setting('f_min', 'inverse');
+    return [
+        'th'      => $th,
+        'fMin'    => in_array($fMin, KPI_MIN_FORMULAS, true) ? $fMin : 'inverse',
+        'stabTol' => max(0.0, min(50.0, (float)kpi_setting('stab_tol', 5))),
+        'floor'   => max(0.0, min(90.0, (float)kpi_setting('floor', 0))),
+    ];
+}
+
+/** Menyimpan ambang kategori capaian (bilangan bulat, berurutan, tidak di atas batas capaian). */
+function kpi_scoring_save_thresholds(array $in): void
+{
+    $t = [in_num($in, 'th_r1'), in_num($in, 'th_r2'), in_num($in, 'th_r3')];
+    foreach ($t as $v) {
+        if ($v === null || $v != floor($v)) {
+            throw new KpiApiError('Ambang batas harus bilangan bulat.');
+        }
+    }
+    [$a, $b, $c] = array_map('intval', $t);
+    if (!($a > $b && $b > $c && $c >= 1)) {
+        throw new KpiApiError('Ambang batas harus berurutan: Melampaui lebih besar dari Memenuhi, Memenuhi lebih besar dari Perlu Perhatian, dan semuanya di atas 0.');
+    }
+    $cap = (float)kpi_setting('cap', 120);
+    if ($a > $cap) {
+        throw new KpiApiError('Ambang Melampaui tidak boleh di atas batas capaian maksimum ({0}%).', 400, [kpi_num($cap)]);
+    }
+    kpi_set_setting('th_r1', $a);
+    kpi_set_setting('th_r2', $b);
+    kpi_set_setting('th_r3', $c);
+}
+
+/** Menyimpan rumus KPI negatif, toleransi KPI stabil, dan batas atas / bawah capaian. */
+function kpi_scoring_save_formula(array $in): void
+{
+    $fMin = in_str($in, 'f_min', 8);
+    if (!in_array($fMin, KPI_MIN_FORMULAS, true)) {
+        throw new KpiApiError('Rumus tidak valid.');
+    }
+    $tol = in_num($in, 'stab_tol');
+    if ($tol === null || $tol < 0 || $tol > 50) {
+        throw new KpiApiError('Toleransi KPI stabil harus antara 0 dan 50 persen.');
+    }
+    $cap = in_num($in, 'cap');
+    if ($cap === null || $cap < 100 || $cap > 200) {
+        throw new KpiApiError('Batas capaian harus antara 100 dan 200 persen.');
+    }
+    $floor = in_num($in, 'floor');
+    if ($floor === null || $floor < 0 || $floor > 90) {
+        throw new KpiApiError('Batas bawah capaian harus antara 0 dan 90 persen.');
+    }
+    $th1 = kpi_scoring()['th'][0];
+    if ($cap < $th1) {
+        throw new KpiApiError('Batas capaian maksimum tidak boleh di bawah ambang Melampaui ({0}%).', 400, [kpi_num($th1)]);
+    }
+    kpi_set_setting('f_min', $fMin);
+    kpi_set_setting('stab_tol', round($tol, 2));
+    kpi_set_setting('cap', $cap);
+    kpi_set_setting('floor', round($floor, 2));
+}
+
 /* ---------- Pengambilan data ---------- */
 
 function kpi_public_user(array $u, bool $withUsername): array
@@ -397,6 +475,8 @@ function kpi_bootstrap(array $viewer): array
         'areaId'    => ($area = kpi_role_area($viewer)) !== null ? (string)$area : null,
         'company'   => (string)kpi_setting('company', 'Perusahaan'),
         'cap'       => (float)kpi_setting('cap', 120),
+        // Ambang kategori, rumus KPI negatif, toleransi KPI stabil, batas bawah (sysAdmin > Penilaian KPI).
+        'scoring'   => kpi_scoring(),
         'year'      => $year,
         'demoMode'  => kpi_setting('demo_mode', '0') === '1',
         'users'     => $users,
@@ -740,7 +820,7 @@ function kpi_handle(string $action, array $in): array
             if (!in_array($rollup, ['manual', 'sum', 'avg'], true)) {
                 throw new KpiApiError('Cara pengisian realisasi tidak valid.');
             }
-            if (!in_array($pol, ['max', 'min'], true)) {
+            if (!in_array($pol, KPI_POLARITIES, true)) {
                 throw new KpiApiError('Arah penilaian tidak valid.');
             }
             if (!array_key_exists($persp, ['fin' => 1, 'cus' => 1, 'ops' => 1, 'lrn' => 1])) {
@@ -844,6 +924,10 @@ function kpi_handle(string $action, array $in): array
             $company = in_str($in, 'company', 120);
             $cap     = in_num($in, 'cap', 120);
             $year    = (int)in_num($in, 'year', kpi_year());
+            $th1     = kpi_scoring()['th'][0];
+            if ($cap !== null && $cap >= 100 && $cap <= 200 && $cap < $th1) {
+                throw new KpiApiError('Batas capaian maksimum tidak boleh di bawah ambang Melampaui ({0}%).', 400, [kpi_num($th1)]);
+            }
             if ($company !== '') {
                 kpi_set_setting('company', $company);
             }

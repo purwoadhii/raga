@@ -39,6 +39,7 @@ const KPI_ADMIN_PAGES = [
         'ringkasan'  => 'Ringkasan',
         'anggota'    => 'Anggota',
         'pengaturan' => 'Pengaturan aplikasi',
+        'penilaian'  => 'Penilaian KPI',
         'tampilan'   => 'Tampilan',
         'admin'      => 'Akun admin',
         'aktivitas'  => 'Catatan aktivitas',
